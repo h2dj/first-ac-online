@@ -23,7 +23,12 @@ export default async function LoginPage({
           <p className="mt-1 text-sm text-brand-500">공익단체 회계관리 프로그램</p>
         </div>
 
-        {sp.error && (
+        {sp.error === "2" && (
+          <p className="mb-4 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-600">
+            로그인 시도가 너무 많습니다. 15분 후 다시 시도해 주세요.
+          </p>
+        )}
+        {sp.error === "1" && (
           <p className="mb-4 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-600">
             이메일 또는 비밀번호가 올바르지 않습니다.
           </p>

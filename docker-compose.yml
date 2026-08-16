@@ -1,0 +1,27 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: "file:/app/data/dev.db"
+      NODE_ENV: production
+      # 최초 배포 시 관리자 계정을 커스터마이즈하려면 주석을 해제하세요.
+      # (이미 사용자 계정이 하나라도 있으면 시드는 아무 것도 하지 않습니다.)
+      # SEED_ADMIN_EMAIL: admin@example.org
+      # SEED_ADMIN_PASSWORD: changeme123!
+      # SEED_ADMIN_NAME: 관리자
+    volumes:
+      - db-data:/app/data
+      - uploads-data:/app/storage/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  db-data:
+  uploads-data:

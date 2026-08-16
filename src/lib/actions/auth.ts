@@ -1,11 +1,20 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession, destroySession, requireAdmin, requireUser } from "@/lib/auth/session";
+import { isRateLimited, recordFailedAttempt, resetAttempts } from "@/lib/auth/rateLimit";
 import { revalidatePath } from "next/cache";
 import { UserRole } from "@/types";
+
+async function clientIp(): Promise<string> {
+  const hdrs = await headers();
+  const forwardedFor = hdrs.get("x-forwarded-for");
+  if (forwardedFor) return forwardedFor.split(",")[0].trim();
+  return hdrs.get("x-real-ip") ?? "unknown";
+}
 
 export async function login(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -15,13 +24,24 @@ export async function login(formData: FormData) {
     redirect("/login?error=1");
   }
 
+  const ipKey = `ip:${await clientIp()}`;
+  const emailKey = `email:${email}`;
+
+  if (isRateLimited(ipKey) || isRateLimited(emailKey)) {
+    redirect("/login?error=2");
+  }
+
   const user = await prisma.user.findUnique({ where: { email } });
   const valid = user && user.isActive && verifyPassword(password, user.passwordHash);
 
   if (!valid || !user) {
+    recordFailedAttempt(ipKey);
+    recordFailedAttempt(emailKey);
     redirect("/login?error=1");
   }
 
+  resetAttempts(ipKey);
+  resetAttempts(emailKey);
   await createSession(user.id);
   redirect("/");
 }
