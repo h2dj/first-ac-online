@@ -14,7 +14,7 @@ type NavGroup = {
   items: NavItem[];
 };
 
-const NAV_GROUPS: NavGroup[] = [
+const BASE_NAV_GROUPS: NavGroup[] = [
   {
     title: "회계",
     items: [
@@ -40,25 +40,41 @@ const NAV_GROUPS: NavGroup[] = [
     title: "보고서",
     items: [{ href: "/reports", label: "결산서", match: (p) => p.startsWith("/reports") }],
   },
+];
+
+const SETTINGS_ITEMS: NavItem[] = [
   {
-    title: "설정",
-    items: [
-      {
-        href: "/settings/organization",
-        label: "단체 정보",
-        match: (p) => p.startsWith("/settings/organization"),
-      },
-      {
-        href: "/settings/accounts",
-        label: "계정과목",
-        match: (p) => p.startsWith("/settings/accounts"),
-      },
-    ],
+    href: "/settings/organization",
+    label: "단체 정보",
+    match: (p) => p.startsWith("/settings/organization"),
+  },
+  {
+    href: "/settings/accounts",
+    label: "계정과목",
+    match: (p) => p.startsWith("/settings/accounts"),
+  },
+  {
+    href: "/settings/profile",
+    label: "내 계정",
+    match: (p) => p.startsWith("/settings/profile"),
   },
 ];
 
-export default function Sidebar() {
+const ADMIN_SETTINGS_ITEM: NavItem = {
+  href: "/settings/users",
+  label: "사용자 관리",
+  match: (p) => p.startsWith("/settings/users"),
+};
+
+export default function Sidebar({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
+  const navGroups: NavGroup[] = [
+    ...BASE_NAV_GROUPS,
+    {
+      title: "설정",
+      items: isAdmin ? [...SETTINGS_ITEMS, ADMIN_SETTINGS_ITEM] : SETTINGS_ITEMS,
+    },
+  ];
 
   return (
     <aside className="no-print flex h-full w-60 flex-shrink-0 flex-col border-r border-brand-100 bg-white">
@@ -73,7 +89,7 @@ export default function Sidebar() {
       </div>
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
-        {NAV_GROUPS.map((group) => (
+        {navGroups.map((group) => (
           <div key={group.title}>
             <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-brand-400">
               {group.title}

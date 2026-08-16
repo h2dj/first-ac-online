@@ -4,14 +4,18 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { ProjectStatus } from "@/types";
+import { requireUser } from "@/lib/auth/session";
 
 export async function listProjects() {
+  await requireUser();
+
   return prisma.project.findMany({
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
   });
 }
 
 export async function getProject(id: string) {
+  await requireUser();
   return prisma.project.findUnique({ where: { id } });
 }
 
@@ -21,6 +25,8 @@ function emptyToNull(value: FormDataEntryValue | null): string | null {
 }
 
 export async function createProject(formData: FormData) {
+  await requireUser();
+
   const name = String(formData.get("name") ?? "").trim();
   if (!name) throw new Error("사업명은 필수입니다.");
 
@@ -46,6 +52,8 @@ export async function createProject(formData: FormData) {
 }
 
 export async function updateProject(id: string, formData: FormData) {
+  await requireUser();
+
   const name = String(formData.get("name") ?? "").trim();
   if (!name) throw new Error("사업명은 필수입니다.");
 
@@ -73,6 +81,8 @@ export async function updateProject(id: string, formData: FormData) {
 }
 
 export async function deleteProject(id: string) {
+  await requireUser();
+
   const inUse = await prisma.ledgerEntry.count({ where: { projectId: id } });
   if (inUse > 0) {
     throw new Error("이미 원장에서 사용 중인 사업은 삭제할 수 없습니다. 대신 '종료' 상태로 변경하세요.");
@@ -83,6 +93,8 @@ export async function deleteProject(id: string) {
 
 /** 사업별 수입/지출 집계 (사업 상세 및 예산 대비 집행 현황에 사용) */
 export async function getProjectSummary(id: string) {
+  await requireUser();
+
   const [incomeAgg, expenseAgg] = await Promise.all([
     prisma.ledgerEntry.aggregate({
       where: { projectId: id, type: "INCOME" },

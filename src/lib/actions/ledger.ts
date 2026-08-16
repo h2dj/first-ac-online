@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { EntryType, PaymentMethod } from "@/types";
+import { requireUser } from "@/lib/auth/session";
+import { deleteAttachmentFile, saveAttachment } from "@/lib/storage";
 
 export type LedgerFilter = {
   type?: EntryType;
@@ -16,6 +18,8 @@ export type LedgerFilter = {
 };
 
 export async function listLedgerEntries(filter: LedgerFilter = {}) {
+  await requireUser();
+
   const where: Prisma.LedgerEntryWhereInput = {};
 
   if (filter.type) where.type = filter.type;
@@ -48,9 +52,11 @@ export async function listLedgerEntries(filter: LedgerFilter = {}) {
 }
 
 export async function getLedgerEntry(id: string) {
+  await requireUser();
+
   return prisma.ledgerEntry.findUnique({
     where: { id },
-    include: { account: true, project: true },
+    include: { account: true, project: true, attachments: true },
   });
 }
 
@@ -91,7 +97,31 @@ function emptyToNull(value: FormDataEntryValue | null): string | null {
   return str === "" ? null : str;
 }
 
+/** formData의 "files" 필드에서 실제로 내용이 있는 File만 골라냅니다. */
+function collectFiles(formData: FormData): File[] {
+  return formData
+    .getAll("files")
+    .filter((f): f is File => f instanceof File && f.size > 0 && f.name !== "");
+}
+
+async function saveAttachmentsForEntry(entryId: string, files: File[]) {
+  for (const file of files) {
+    const saved = await saveAttachment(entryId, file);
+    await prisma.attachment.create({
+      data: {
+        ledgerEntryId: entryId,
+        fileName: saved.fileName,
+        storedPath: saved.storedPath,
+        mimeType: saved.mimeType,
+        size: saved.size,
+      },
+    });
+  }
+}
+
 export async function createLedgerEntry(type: EntryType, formData: FormData) {
+  await requireUser();
+
   const dateRaw = String(formData.get("date") ?? "").trim();
   const accountId = String(formData.get("accountId") ?? "").trim();
   const amountRaw = String(formData.get("amount") ?? "").trim().replace(/,/g, "");
@@ -106,6 +136,7 @@ export async function createLedgerEntry(type: EntryType, formData: FormData) {
 
   const date = new Date(dateRaw);
   const projectId = emptyToNull(formData.get("projectId"));
+  const files = collectFiles(formData);
 
   const voucherNo = await generateVoucherNo(type, date);
 
@@ -127,12 +158,18 @@ export async function createLedgerEntry(type: EntryType, formData: FormData) {
     },
   });
 
+  if (files.length > 0) {
+    await saveAttachmentsForEntry(entry.id, files);
+  }
+
   revalidatePath("/ledger");
   revalidatePath("/vouchers");
   redirect(`/vouchers/${entry.id}`);
 }
 
 export async function updateLedgerEntry(id: string, formData: FormData) {
+  await requireUser();
+
   const dateRaw = String(formData.get("date") ?? "").trim();
   const accountId = String(formData.get("accountId") ?? "").trim();
   const amountRaw = String(formData.get("amount") ?? "").trim().replace(/,/g, "");
@@ -144,6 +181,8 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
 
   const amount = Number(amountRaw);
   if (!amount || amount <= 0) throw new Error("금액은 0보다 커야 합니다.");
+
+  const files = collectFiles(formData);
 
   await prisma.ledgerEntry.update({
     where: { id },
@@ -162,6 +201,10 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
     },
   });
 
+  if (files.length > 0) {
+    await saveAttachmentsForEntry(id, files);
+  }
+
   revalidatePath("/ledger");
   revalidatePath("/vouchers");
   revalidatePath(`/vouchers/${id}`);
@@ -169,7 +212,24 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
 }
 
 export async function deleteLedgerEntry(id: string) {
+  await requireUser();
+
+  const attachments = await prisma.attachment.findMany({ where: { ledgerEntryId: id } });
+  await Promise.all(attachments.map((a) => deleteAttachmentFile(a.storedPath)));
+
   await prisma.ledgerEntry.delete({ where: { id } });
   revalidatePath("/ledger");
   revalidatePath("/vouchers");
+}
+
+export async function deleteAttachment(id: string) {
+  await requireUser();
+
+  const attachment = await prisma.attachment.findUnique({ where: { id } });
+  if (!attachment) return;
+
+  await deleteAttachmentFile(attachment.storedPath);
+  await prisma.attachment.delete({ where: { id } });
+
+  revalidatePath(`/vouchers/${attachment.ledgerEntryId}`);
 }

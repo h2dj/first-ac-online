@@ -37,6 +37,15 @@ export default async function LedgerPage({
     listProjects(),
   ]);
 
+  const exportParams = new URLSearchParams();
+  if (filter.type) exportParams.set("type", filter.type);
+  if (filter.accountId) exportParams.set("accountId", filter.accountId);
+  if (filter.projectId) exportParams.set("projectId", filter.projectId);
+  if (filter.from) exportParams.set("from", filter.from);
+  if (filter.to) exportParams.set("to", filter.to);
+  if (filter.q) exportParams.set("q", filter.q);
+  const exportHref = `/api/export/ledger${exportParams.toString() ? `?${exportParams}` : ""}`;
+
   return (
     <div>
       <PageHeader
@@ -44,6 +53,12 @@ export default async function LedgerPage({
         description="모든 수입/지출 결의 내역을 확인하고 검색할 수 있습니다."
         action={
           <div className="flex gap-2">
+            <a
+              href={exportHref}
+              className="inline-flex items-center justify-center rounded-md border border-brand-200 bg-white px-4 py-2 text-sm font-semibold text-brand-800 shadow-sm transition-colors hover:bg-brand-50"
+            >
+              엑셀 다운로드
+            </a>
             <SecondaryButton href="/vouchers/income/new">+ 수입 결의</SecondaryButton>
             <PrimaryButton href="/vouchers/expense/new">+ 지출 결의</PrimaryButton>
           </div>

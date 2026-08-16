@@ -24,12 +24,28 @@ export default async function ReportsPage({
       ? `${statement.from ? formatDate(statement.from) : "처음"} ~ ${statement.to ? formatDate(statement.to) : "현재"}`
       : "전체 기간";
 
+  const exportParams = new URLSearchParams();
+  if (sp.from) exportParams.set("from", sp.from);
+  if (sp.to) exportParams.set("to", sp.to);
+  if (sp.projectId) exportParams.set("projectId", sp.projectId);
+  const exportHref = `/api/export/statement${exportParams.toString() ? `?${exportParams}` : ""}`;
+
   return (
     <div>
       <PageHeader
         title="결산서 (수지계산서)"
         description="기간과 사업 조건에 따라 수입·지출 결산서를 생성합니다."
-        action={<PrintButton label="결산서 인쇄" />}
+        action={
+          <div className="no-print flex gap-2">
+            <a
+              href={exportHref}
+              className="inline-flex items-center justify-center rounded-md border border-brand-200 bg-white px-4 py-2 text-sm font-semibold text-brand-800 shadow-sm transition-colors hover:bg-brand-50"
+            >
+              엑셀 다운로드
+            </a>
+            <PrintButton label="결산서 인쇄" />
+          </div>
+        }
       />
 
       <Card className="no-print mb-6">

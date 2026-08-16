@@ -1,6 +1,11 @@
 import { PrismaClient } from "@prisma/client";
+import { hashPassword } from "../src/lib/auth/password";
 
 const prisma = new PrismaClient();
+
+const SEED_ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@example.org";
+const SEED_ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "changeme123!";
+const SEED_ADMIN_NAME = process.env.SEED_ADMIN_NAME ?? "관리자";
 
 const defaultAccounts = [
   // 수입 계정과목
@@ -43,6 +48,22 @@ async function main() {
     });
   }
   console.log(`✔ 기본 계정과목 ${defaultAccounts.length}개를 확인/생성했습니다.`);
+
+  const userCount = await prisma.user.count();
+  if (userCount === 0) {
+    await prisma.user.create({
+      data: {
+        email: SEED_ADMIN_EMAIL,
+        name: SEED_ADMIN_NAME,
+        role: "ADMIN",
+        passwordHash: hashPassword(SEED_ADMIN_PASSWORD),
+      },
+    });
+    console.log("✔ 기본 관리자 계정을 생성했습니다.");
+    console.log(`  이메일: ${SEED_ADMIN_EMAIL}`);
+    console.log(`  비밀번호: ${SEED_ADMIN_PASSWORD}`);
+    console.log("  ⚠ 로그인 후 반드시 비밀번호를 변경하세요.");
+  }
 }
 
 main()

@@ -39,7 +39,7 @@ export default function VoucherForm({
   const dateValue = defaults?.date ? toDateInputValue(defaults.date) : todayInputValue();
 
   return (
-    <form action={action} className="space-y-5">
+    <form action={action} encType="multipart/form-data" className="space-y-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="날짜" required>
           <input
@@ -146,6 +146,11 @@ export default function VoucherForm({
           placeholder="예: 영수증 원본 보관함 3번 폴더"
           className="input"
         />
+      </Field>
+
+      <Field label="증빙 파일 업로드">
+        <input type="file" name="files" multiple className="input file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-brand-700" />
+        <span className="mt-1 block text-xs text-brand-400">영수증, 계약서 등 (파일당 최대 15MB)</span>
       </Field>
 
       <Field label="비고">

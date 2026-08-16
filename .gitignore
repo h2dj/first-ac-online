@@ -28,3 +28,6 @@ next-env.d.ts
 # prisma
 /prisma/dev.db
 /prisma/dev.db-journal
+
+# uploaded attachments (증빙 파일)
+/storage/uploads

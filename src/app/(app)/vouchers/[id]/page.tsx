@@ -1,10 +1,10 @@
 import { notFound, redirect } from "next/navigation";
-import { getLedgerEntry, deleteLedgerEntry } from "@/lib/actions/ledger";
+import { getLedgerEntry, deleteLedgerEntry, deleteAttachment } from "@/lib/actions/ledger";
 import { getOrganization } from "@/lib/actions/organization";
 import { Badge, Card, PageHeader, SecondaryButton, PrimaryButton } from "@/components/ui";
 import PrintButton from "@/components/PrintButton";
 import DeleteButton from "@/components/DeleteButton";
-import { formatDate, formatWon, PAYMENT_METHOD_LABEL } from "@/lib/utils";
+import { formatDate, formatFileSize, formatWon, PAYMENT_METHOD_LABEL } from "@/lib/utils";
 
 export default async function VoucherViewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -70,6 +70,45 @@ export default async function VoucherViewPage({ params }: { params: Promise<{ id
             <p className="mt-1 whitespace-pre-wrap text-sm text-brand-700">{entry.memo}</p>
           </div>
         )}
+
+        <div className="no-print mt-6 border-t border-brand-100 pt-4">
+          <p className="mb-2 text-xs font-semibold text-brand-500">첨부 파일 ({entry.attachments.length})</p>
+          {entry.attachments.length === 0 ? (
+            <p className="text-sm text-brand-400">첨부된 증빙 파일이 없습니다.</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {entry.attachments.map((file) => {
+                async function removeFile() {
+                  "use server";
+                  await deleteAttachment(file.id);
+                }
+                return (
+                  <li
+                    key={file.id}
+                    className="flex items-center justify-between rounded-md border border-brand-100 px-3 py-2 text-sm"
+                  >
+                    <a
+                      href={`/api/attachments/${file.id}`}
+                      className="truncate text-brand-700 hover:underline"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {file.fileName}
+                    </a>
+                    <div className="flex flex-shrink-0 items-center gap-3">
+                      <span className="text-xs text-brand-400">{formatFileSize(file.size)}</span>
+                      <DeleteButton
+                        action={removeFile}
+                        confirmMessage={`'${file.fileName}' 파일을 삭제하시겠습니까?`}
+                        label="삭제"
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
 
         <div className="mt-8 grid grid-cols-2 gap-4 border-t border-brand-100 pt-4 text-center text-sm sm:grid-cols-2">
           <div>
