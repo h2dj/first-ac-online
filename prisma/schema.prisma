@@ -1,0 +1,89 @@
+// 소규모 공익단체를 위한 온라인 회계관리 프로그램 - 데이터 모델
+// SQLite는 네이티브 enum을 지원하지 않으므로, 분류값은 String으로 저장하고
+// 애플리케이션 코드(src/types)에서 리터럴 유니언 타입으로 제약합니다.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// 단체 정보 (설정에서 단일 레코드로 관리)
+model Organization {
+  id                    Int      @id @default(autoincrement())
+  name                  String   @default("우리 공익단체")
+  ceoTitle              String? // 대표자 직함 (예: 이사장, 대표)
+  representative        String? // 대표자 성명
+  registrationNumber    String? // 고유번호 / 사업자등록번호
+  foundedOn             DateTime?
+  address               String?
+  phone                 String?
+  email                 String?
+  bankName              String?
+  bankAccount           String?
+  bankAccountHolder     String?
+  fiscalYearStartMonth  Int      @default(1) // 회계연도 시작 월
+  fiscalYearStartDay    Int      @default(1) // 회계연도 시작 일
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+/// 계정과목
+model Account {
+  id          String        @id @default(cuid())
+  code        String        @unique // 계정코드 (예: 411)
+  name        String // 계정명 (예: 후원금)
+  type        String // "INCOME" | "EXPENSE"
+  description String?
+  isActive    Boolean       @default(true)
+  sortOrder   Int           @default(0)
+  entries     LedgerEntry[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([type, sortOrder])
+}
+
+/// 사업/프로젝트
+model Project {
+  id          String        @id @default(cuid())
+  code        String?       @unique
+  name        String
+  description String?
+  managerName String? // 담당자
+  startDate   DateTime?
+  endDate     DateTime?
+  budget      Int? // 예산 (원)
+  status      String        @default("ACTIVE") // "PLANNED" | "ACTIVE" | "CLOSED"
+  entries     LedgerEntry[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+/// 원장 항목 (수입/지출 결의 내역)
+model LedgerEntry {
+  id             String   @id @default(cuid())
+  voucherNo      String   @unique // 결의서 번호 (예: EXP-2026-0001)
+  type           String // "INCOME" | "EXPENSE"
+  date           DateTime
+  accountId      String
+  account        Account  @relation(fields: [accountId], references: [id])
+  projectId      String?
+  project        Project? @relation(fields: [projectId], references: [id])
+  amount         Int // 금액 (원)
+  counterparty   String? // 거래처 / 지급처 / 납부자
+  description    String // 적요
+  paymentMethod  String   @default("TRANSFER") // "CASH" | "TRANSFER" | "CARD" | "OTHER"
+  drafterName    String? // 결의자(작성자)
+  approverName   String? // 승인자
+  attachmentNote String? // 증빙 첨부 메모
+  memo           String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([type, date])
+  @@index([projectId])
+  @@index([accountId])
+}

@@ -1,0 +1,98 @@
+import { notFound, redirect } from "next/navigation";
+import { getLedgerEntry, deleteLedgerEntry } from "@/lib/actions/ledger";
+import { getOrganization } from "@/lib/actions/organization";
+import { Badge, Card, PageHeader, SecondaryButton, PrimaryButton } from "@/components/ui";
+import PrintButton from "@/components/PrintButton";
+import DeleteButton from "@/components/DeleteButton";
+import { formatDate, formatWon, PAYMENT_METHOD_LABEL } from "@/lib/utils";
+
+export default async function VoucherViewPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const [entry, org] = await Promise.all([getLedgerEntry(id), getOrganization()]);
+
+  if (!entry) notFound();
+
+  const isIncome = entry.type === "INCOME";
+  const title = isIncome ? "수입 결의서" : "지출 결의서";
+
+  async function removeEntry() {
+    "use server";
+    await deleteLedgerEntry(id);
+    redirect("/ledger");
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title={title}
+        description={`결의서 번호: ${entry.voucherNo}`}
+        action={
+          <div className="flex gap-2">
+            <PrintButton />
+            <SecondaryButton href={`/vouchers/${id}/edit`}>수정</SecondaryButton>
+            <DeleteButton action={removeEntry} confirmMessage="이 결의서를 삭제하시겠습니까?" />
+            <PrimaryButton href="/ledger">목록으로</PrimaryButton>
+          </div>
+        }
+      />
+
+      <Card className="print-area mx-auto max-w-3xl">
+        <div className="mb-6 border-b border-brand-100 pb-4 text-center">
+          <p className="text-sm text-brand-500">{org.name}</p>
+          <h2 className="mt-1 text-2xl font-bold tracking-wide text-brand-900">{title}</h2>
+        </div>
+
+        <div className="mb-6 flex justify-end">
+          <Badge type={entry.type as "INCOME" | "EXPENSE"} />
+        </div>
+
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+          <Row label="결의서 번호" value={entry.voucherNo} />
+          <Row label="날짜" value={formatDate(entry.date)} />
+          <Row label="계정과목" value={`[${entry.account.code}] ${entry.account.name}`} />
+          <Row label="사업/프로젝트" value={entry.project?.name ?? "미지정"} />
+          <Row label="금액" value={formatWon(entry.amount)} emphasize />
+          <Row label="결제 수단" value={PAYMENT_METHOD_LABEL[entry.paymentMethod] ?? entry.paymentMethod} />
+          <Row label="거래처/지급처" value={entry.counterparty ?? "-"} />
+          <Row label="증빙" value={entry.attachmentNote ?? "-"} />
+          <Row label="결의자" value={entry.drafterName ?? "-"} />
+          <Row label="승인자" value={entry.approverName ?? "-"} />
+        </dl>
+
+        <div className="mt-6 border-t border-brand-100 pt-4">
+          <p className="text-xs font-semibold text-brand-500">적요</p>
+          <p className="mt-1 text-sm text-brand-900">{entry.description}</p>
+        </div>
+
+        {entry.memo && (
+          <div className="mt-4">
+            <p className="text-xs font-semibold text-brand-500">비고</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-brand-700">{entry.memo}</p>
+          </div>
+        )}
+
+        <div className="mt-8 grid grid-cols-2 gap-4 border-t border-brand-100 pt-4 text-center text-sm sm:grid-cols-2">
+          <div>
+            <p className="text-xs text-brand-400">결의자(작성)</p>
+            <p className="mt-8 border-t border-brand-200 pt-1">{entry.drafterName ?? ""}</p>
+          </div>
+          <div>
+            <p className="text-xs text-brand-400">승인</p>
+            <p className="mt-8 border-t border-brand-200 pt-1">{entry.approverName ?? ""}</p>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function Row({ label, value, emphasize }: { label: string; value: string; emphasize?: boolean }) {
+  return (
+    <div className="flex justify-between border-b border-brand-50 pb-2 sm:block sm:border-0 sm:pb-0">
+      <dt className="text-xs font-semibold text-brand-500">{label}</dt>
+      <dd className={`mt-0.5 text-sm ${emphasize ? "text-base font-bold text-brand-900" : "text-brand-800"}`}>
+        {value}
+      </dd>
+    </div>
+  );
+}

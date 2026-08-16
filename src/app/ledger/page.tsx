@@ -1,0 +1,173 @@
+import Link from "next/link";
+import { listLedgerEntries, ledgerTotals, type LedgerFilter } from "@/lib/actions/ledger";
+import { listAccounts } from "@/lib/actions/accounts";
+import { listProjects } from "@/lib/actions/projects";
+import { Badge, Card, EmptyState, PageHeader, PrimaryButton, SecondaryButton, StatCard } from "@/components/ui";
+import { formatDate, formatWon } from "@/lib/utils";
+
+type SearchParams = {
+  type?: string;
+  accountId?: string;
+  projectId?: string;
+  from?: string;
+  to?: string;
+  q?: string;
+};
+
+export default async function LedgerPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  const sp = await searchParams;
+
+  const filter: LedgerFilter = {
+    type: sp.type === "INCOME" || sp.type === "EXPENSE" ? sp.type : undefined,
+    accountId: sp.accountId || undefined,
+    projectId: sp.projectId || undefined,
+    from: sp.from || undefined,
+    to: sp.to || undefined,
+    q: sp.q || undefined,
+  };
+
+  const [entries, totals, accounts, projects] = await Promise.all([
+    listLedgerEntries(filter),
+    ledgerTotals(filter),
+    listAccounts(),
+    listProjects(),
+  ]);
+
+  return (
+    <div>
+      <PageHeader
+        title="원장"
+        description="모든 수입/지출 결의 내역을 확인하고 검색할 수 있습니다."
+        action={
+          <div className="flex gap-2">
+            <SecondaryButton href="/vouchers/income/new">+ 수입 결의</SecondaryButton>
+            <PrimaryButton href="/vouchers/expense/new">+ 지출 결의</PrimaryButton>
+          </div>
+        }
+      />
+
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard label="검색 결과 수입 합계" value={formatWon(totals.totalIncome)} tone="positive" />
+        <StatCard label="검색 결과 지출 합계" value={formatWon(totals.totalExpense)} tone="negative" />
+        <StatCard
+          label="차액"
+          value={formatWon(totals.balance)}
+          tone={totals.balance >= 0 ? "positive" : "negative"}
+          hint={`총 ${totals.count}건`}
+        />
+      </div>
+
+      <Card className="mb-6">
+        <form method="GET" className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-brand-600">구분</span>
+            <select name="type" defaultValue={sp.type ?? ""} className="input">
+              <option value="">전체</option>
+              <option value="INCOME">수입</option>
+              <option value="EXPENSE">지출</option>
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-brand-600">계정과목</span>
+            <select name="accountId" defaultValue={sp.accountId ?? ""} className="input">
+              <option value="">전체</option>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  [{a.code}] {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-brand-600">사업</span>
+            <select name="projectId" defaultValue={sp.projectId ?? ""} className="input">
+              <option value="">전체</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-brand-600">시작일</span>
+            <input type="date" name="from" defaultValue={sp.from ?? ""} className="input" />
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-brand-600">종료일</span>
+            <input type="date" name="to" defaultValue={sp.to ?? ""} className="input" />
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-brand-600">검색어</span>
+            <input
+              type="text"
+              name="q"
+              defaultValue={sp.q ?? ""}
+              placeholder="적요, 거래처, 결의서번호"
+              className="input"
+            />
+          </label>
+
+          <div className="flex items-end gap-2 sm:col-span-3 lg:col-span-6">
+            <PrimaryButton type="submit">검색</PrimaryButton>
+            <SecondaryButton href="/ledger">초기화</SecondaryButton>
+          </div>
+        </form>
+      </Card>
+
+      <Card>
+        {entries.length === 0 ? (
+          <EmptyState message="조건에 맞는 원장 내역이 없습니다." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
+                  <th className="py-2 pr-3">날짜</th>
+                  <th className="py-2 pr-3">결의서번호</th>
+                  <th className="py-2 pr-3">구분</th>
+                  <th className="py-2 pr-3">계정과목</th>
+                  <th className="py-2 pr-3">사업</th>
+                  <th className="py-2 pr-3">적요</th>
+                  <th className="py-2 pr-3">거래처</th>
+                  <th className="py-2 pr-3 text-right">금액</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((entry) => (
+                  <tr key={entry.id} className="border-b border-brand-50 last:border-0 hover:bg-brand-50/40">
+                    <td className="py-2 pr-3 whitespace-nowrap text-brand-700">{formatDate(entry.date)}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap">
+                      <Link href={`/vouchers/${entry.id}`} className="font-mono text-xs text-brand-600 hover:underline">
+                        {entry.voucherNo}
+                      </Link>
+                    </td>
+                    <td className="py-2 pr-3">
+                      <Badge type={entry.type as "INCOME" | "EXPENSE"} />
+                    </td>
+                    <td className="py-2 pr-3 whitespace-nowrap text-brand-700">{entry.account.name}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap text-brand-500">{entry.project?.name ?? "-"}</td>
+                    <td className="py-2 pr-3 text-brand-700">{entry.description}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap text-brand-500">{entry.counterparty ?? "-"}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap text-right font-medium text-brand-900">
+                      {formatWon(entry.amount)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

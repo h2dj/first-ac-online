@@ -1,0 +1,108 @@
+import { notFound, redirect } from "next/navigation";
+import Link from "next/link";
+import { getProject, getProjectSummary, deleteProject } from "@/lib/actions/projects";
+import { listLedgerEntries } from "@/lib/actions/ledger";
+import { Badge, Card, EmptyState, PageHeader, PrimaryButton, ProjectStatusBadge, SecondaryButton, StatCard } from "@/components/ui";
+import DeleteButton from "@/components/DeleteButton";
+import { formatDate, formatWon } from "@/lib/utils";
+
+export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const project = await getProject(id);
+  if (!project) notFound();
+
+  const [summary, entries] = await Promise.all([
+    getProjectSummary(id),
+    listLedgerEntries({ projectId: id }),
+  ]);
+
+  const balance = summary.totalIncome - summary.totalExpense;
+  const budgetUsedRatio =
+    project.budget && project.budget > 0 ? Math.round((summary.totalExpense / project.budget) * 100) : null;
+
+  async function removeProject() {
+    "use server";
+    await deleteProject(id);
+    redirect("/projects");
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title={project.name}
+        description={project.description ?? undefined}
+        action={
+          <div className="flex gap-2">
+            <SecondaryButton href={`/projects/${id}/edit`}>수정</SecondaryButton>
+            <DeleteButton action={removeProject} confirmMessage="이 사업을 삭제하시겠습니까?" />
+            <PrimaryButton href="/projects">목록으로</PrimaryButton>
+          </div>
+        }
+      />
+
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <ProjectStatusBadge status={project.status} />
+        {project.code && <span className="text-sm text-brand-500">코드: {project.code}</span>}
+        {project.managerName && <span className="text-sm text-brand-500">담당자: {project.managerName}</span>}
+        <span className="text-sm text-brand-500">
+          기간: {project.startDate ? formatDate(project.startDate) : "-"} ~{" "}
+          {project.endDate ? formatDate(project.endDate) : "-"}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="사업 예산" value={project.budget != null ? formatWon(project.budget) : "미설정"} />
+        <StatCard label="사업 수입 합계" value={formatWon(summary.totalIncome)} tone="positive" />
+        <StatCard label="사업 지출 합계" value={formatWon(summary.totalExpense)} tone="negative" />
+        <StatCard
+          label="잔액"
+          value={formatWon(balance)}
+          tone={balance >= 0 ? "positive" : "negative"}
+          hint={budgetUsedRatio != null ? `예산 집행률 ${budgetUsedRatio}%` : undefined}
+        />
+      </div>
+
+      <div className="mt-6">
+        <Card>
+          <h2 className="mb-4 text-base font-semibold text-brand-900">사업 원장 내역</h2>
+          {entries.length === 0 ? (
+            <EmptyState message="이 사업에 연결된 원장 내역이 없습니다." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
+                    <th className="py-2 pr-3">날짜</th>
+                    <th className="py-2 pr-3">구분</th>
+                    <th className="py-2 pr-3">계정과목</th>
+                    <th className="py-2 pr-3">적요</th>
+                    <th className="py-2 pr-3 text-right">금액</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entries.map((entry) => (
+                    <tr key={entry.id} className="border-b border-brand-50 last:border-0">
+                      <td className="py-2 pr-3 text-brand-700">{formatDate(entry.date)}</td>
+                      <td className="py-2 pr-3">
+                        <Badge type={entry.type as "INCOME" | "EXPENSE"} />
+                      </td>
+                      <td className="py-2 pr-3 text-brand-700">{entry.account.name}</td>
+                      <td className="py-2 pr-3 text-brand-700">
+                        <Link href={`/vouchers/${entry.id}`} className="hover:underline">
+                          {entry.description}
+                        </Link>
+                      </td>
+                      <td className="py-2 pr-3 text-right font-medium text-brand-900">
+                        {formatWon(entry.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
