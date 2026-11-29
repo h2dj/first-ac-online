@@ -121,13 +121,18 @@ npm run dev
 
 ### 1) Docker Compose로 배포 (권장)
 
-가장 간단한 방법입니다. 저장소에 포함된 `Dockerfile`, `docker-compose.yml`이 빌드 →
-마이그레이션 → 시드 → 서버 기동까지 자동으로 처리합니다.
+가장 간단한 방법입니다. `docker-compose.yml`은 기본적으로 GitHub Actions가 빌드해
+[GHCR](https://ghcr.io)에 올린 이미지(`ghcr.io/h2dj/first-ac-online:latest`)를
+받아서 실행하도록 되어 있습니다. `main` 브랜치에 푸시할 때마다
+`.github/workflows/docker-publish.yml`이 자동으로 새 이미지를 빌드/푸시합니다.
 
 ```bash
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
+- 저장소가 private이면 서버에서 `docker login ghcr.io`를 한 번 해둬야 이미지를 받을
+  수 있습니다 (자세한 내용은 아래 "AWS에 배포하기" 5번 참고).
 - 컨테이너 시작 시 `docker-entrypoint.sh`가 `prisma migrate deploy`와 `prisma db seed`를
   먼저 실행한 뒤 서버를 기동합니다(이미 데이터가 있으면 시드는 아무 것도 하지 않는
   멱등 동작이라 재배포/재시작해도 안전합니다).
@@ -137,6 +142,16 @@ docker compose up -d --build
   `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` 주석을 해제하세요.
 - `/api/health`에 컨테이너 헬스체크가 연결되어 있어 `docker compose ps`로 상태를 바로
   확인할 수 있습니다.
+
+**GitHub Actions 없이 직접 빌드하고 싶다면** (로컬 테스트 등):
+```bash
+docker build -t first-ac-online:local .
+# docker-compose.yml의 image: 줄을 주석 처리하고 build: . 을 추가하거나,
+# image: first-ac-online:local 로 바꿔서 사용하세요.
+docker compose up -d
+```
+빌드 자체는 메모리를 꽤 쓰므로, 사양이 작은 서버에서는 이 방법 대신 위의
+GHCR pull 방식을 권장합니다.
 
 > 이 컨테이너는 앱 서버만 담당합니다. HTTPS 종료는 앞단의 리버스 프록시(아래 3번)에서
 > 처리하세요.
@@ -207,9 +222,15 @@ SQLite는 파일 하나에 쓰기가 직렬화되는 구조라(WAL 모드로 동
 Compose** 기준 전체 과정입니다. (더 간단한 대안으로 Lightsail 인스턴스도 동일한 절차가
 그대로 적용됩니다.)
 
+이미지는 **서버에서 직접 빌드하지 않고, GitHub Actions가 빌드해 GHCR에 올린 것을
+받아서 실행**합니다(`.github/workflows/docker-publish.yml`, `main` 브랜치에 푸시될
+때마다 자동 실행). `next build`는 메모리를 꽤 쓰는데, 서버에서 직접 빌드하면 `t3.micro`
+같은 저사양 인스턴스에서 메모리 부족(OOM)으로 빌드가 죽는 경우가 흔합니다. CI에서
+빌드하면 이 문제가 아예 사라지고, 서버 사양도 더 작게 가져갈 수 있습니다.
+
 **1. EC2 인스턴스 생성**
 - AMI: Ubuntu 24.04 LTS
-- 인스턴스 유형: `t3.micro`(프리티어) 또는 `t3.small` — 소규모 단체 트래픽엔 충분
+- 인스턴스 유형: `t3.micro`(프리티어)로 충분 — 빌드를 안 하므로 저사양이어도 됩니다
 - 스토리지: 루트 EBS 볼륨 20GB(gp3)면 충분 (데이터·첨부파일 모두 여기 저장)
 - 키 페어: SSH 접속용 새 키 페어 생성/선택
 - 보안 그룹: 인바운드 `22`(본인 IP만), `80`, `443`(전체 허용) 열기
@@ -236,6 +257,10 @@ sudo apt-get update && sudo apt-get install -y caddy
 ```
 
 **4. 코드 배치 및 설정**
+
+서버에는 소스 전체를 빌드용으로 둘 필요가 없지만, `docker-compose.yml`과
+`deploy/aws/` 설정 파일을 받아야 하므로 그대로 clone합니다 (빌드는 하지 않고
+`docker-compose.yml`만 사용합니다).
 ```bash
 sudo mkdir -p /opt/first-ac-online && sudo chown $USER /opt/first-ac-online
 git clone <저장소 URL> /opt/first-ac-online
@@ -245,22 +270,35 @@ cd /opt/first-ac-online
 nano docker-compose.yml
 ```
 
-**5. Caddy 설정 (HTTPS 리버스 프록시)**
+**5. GHCR(GitHub Container Registry) 로그인**
+
+저장소가 private이면 이미지도 기본적으로 private으로 올라가서, 서버에서 받으려면
+로그인이 한 번 필요합니다. GitHub에서 **Settings → Developer settings → Personal
+access tokens → Tokens (classic)**로 `read:packages` 권한만 가진 토큰을 발급하세요.
+```bash
+echo '<발급받은 PAT>' | docker login ghcr.io -u <GitHub 아이디> --password-stdin
+```
+한 번만 하면 `~/.docker/config.json`에 저장되어 이후 `docker compose pull`에 계속
+쓰입니다. (저장소/패키지를 public으로 바꿔도 되지만, 기본값인 private + 이 로그인
+방식을 권장합니다.)
+
+**6. Caddy 설정 (HTTPS 리버스 프록시)**
 ```bash
 sudo cp deploy/aws/Caddyfile /etc/caddy/Caddyfile
 sudo nano /etc/caddy/Caddyfile   # accounting.example.org 를 실제 도메인으로 수정
 sudo systemctl reload caddy
 ```
 
-**6. 앱 실행**
+**7. 앱 실행**
 ```bash
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 docker compose logs -f app   # 마이그레이션/시드 로그 확인 후 Ctrl+C로 빠져나오기
 ```
 도메인으로 접속해 `/api/health`가 `{"status":"ok"}`를 반환하는지, 로그인 화면이
 뜨는지 확인하세요.
 
-**7. 백업을 S3로 자동화**
+**8. 백업을 S3로 자동화**
 ```bash
 aws s3 mb s3://<원하는-버킷이름>   # 로컬에 aws cli가 설정되어 있어야 합니다
 # EC2 인스턴스에는 해당 버킷 쓰기 권한이 있는 IAM 역할을 연결하세요(정적 키보다 권장)
@@ -273,17 +311,23 @@ crontab -e
 온라인 백업(`VACUUM INTO`)한 뒤 첨부파일과 함께 S3에 업로드하고 오래된 백업을
 정리합니다.
 
-**8. 재부팅 대비**
+**9. 재부팅 대비**
 - `docker-compose.yml`의 서비스에 `restart: unless-stopped`가 이미 설정되어 있어
   Docker 데몬이 뜨면 컨테이너도 자동으로 다시 올라옵니다.
 - `sudo systemctl enable docker caddy`로 두 서비스 모두 부팅 시 자동 시작되게 하세요.
 
-**9. 배포 업데이트 시**
+**10. 배포 업데이트 시**
+
+코드를 변경해 `main`에 푸시하면 GitHub Actions가 자동으로 이미지를 새로 빌드해
+GHCR에 올립니다. 서버에서는 새 이미지를 받아 재시작만 하면 됩니다.
 ```bash
 cd /opt/first-ac-online
-git pull
-docker compose up -d --build   # 마이그레이션은 entrypoint가 자동 적용
+docker compose pull
+docker compose up -d   # 마이그레이션은 entrypoint가 자동 적용
 ```
+GitHub Actions 탭에서 빌드가 끝난 걸 확인한 뒤 실행하세요(보통 몇 분 걸립니다).
+특정 커밋으로 롤백하고 싶으면 `docker-compose.yml`의 이미지 태그를
+`ghcr.io/h2dj/first-ac-online:<커밋 SHA>`로 바꾸고 다시 `pull && up -d`하면 됩니다.
 
 ## 향후 확장 아이디어
 

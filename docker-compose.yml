@@ -1,6 +1,10 @@
 services:
   app:
-    build: .
+    # GitHub Actions(.github/workflows/docker-publish.yml)가 빌드해 올린 이미지를
+    # 그대로 받아서 실행합니다. 이 서버에서는 빌드하지 않으므로 메모리가 작은
+    # 인스턴스(t3.micro 등)에서도 안전합니다. 로컬에서 직접 빌드하려면
+    # `docker compose build` 대신 `docker build -t <태그> .`을 쓰세요.
+    image: ghcr.io/h2dj/first-ac-online:latest
     restart: unless-stopped
     ports:
       - "3000:3000"
