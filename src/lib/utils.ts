@@ -2,6 +2,18 @@ export function formatWon(amount: number): string {
   return new Intl.NumberFormat("ko-KR").format(amount) + "원";
 }
 
+/** 한글 파일명을 포함한 안전한 Content-Disposition 헤더 값을 만듭니다. */
+export function contentDisposition(fileName: string, disposition: "attachment" | "inline" = "attachment"): string {
+  const asciiFallback = fileName.replace(/[^\x20-\x7E]/g, "_").replace(/"/g, "'") || "download";
+  return `${disposition}; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+}
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes}B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+}
+
 export function formatNumber(amount: number): string {
   return new Intl.NumberFormat("ko-KR").format(amount);
 }

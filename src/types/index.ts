@@ -7,3 +7,6 @@ export type PaymentMethod = "CASH" | "TRANSFER" | "CARD" | "OTHER";
 export const ACCOUNT_TYPES: AccountType[] = ["INCOME", "EXPENSE"];
 export const PROJECT_STATUSES: ProjectStatus[] = ["PLANNED", "ACTIVE", "CLOSED"];
 export const PAYMENT_METHODS: PaymentMethod[] = ["CASH", "TRANSFER", "CARD", "OTHER"];
+
+export type UserRole = "ADMIN" | "STAFF";
+export const USER_ROLES: UserRole[] = ["ADMIN", "STAFF"];
