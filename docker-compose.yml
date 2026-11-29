@@ -1,6 +1,10 @@
 services:
   app:
-    build: .
+    # GitHub Actions(.github/workflows/docker-publish.yml)가 빌드해 올린 이미지를
+    # 그대로 받아서 실행합니다. 이 서버에서는 빌드하지 않으므로 메모리가 작은
+    # 인스턴스(t3.micro 등)에서도 안전합니다. 로컬에서 직접 빌드하려면
+    # `docker compose build` 대신 `docker build -t <태그> .`을 쓰세요.
+    image: ghcr.io/h2dj/first-ac-online:latest
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -9,9 +13,10 @@ services:
       NODE_ENV: production
       # 최초 배포 시 관리자 계정을 커스터마이즈하려면 주석을 해제하세요.
       # (이미 사용자 계정이 하나라도 있으면 시드는 아무 것도 하지 않습니다.)
-      # SEED_ADMIN_EMAIL: admin@example.org
-      # SEED_ADMIN_PASSWORD: changeme123!
-      # SEED_ADMIN_NAME: 관리자
+      # 값에 특수문자(:, !, @, # 등)가 있어도 깨지지 않도록 반드시 따옴표로 감싸세요.
+      # SEED_ADMIN_EMAIL: "admin@example.org"
+      # SEED_ADMIN_PASSWORD: "changeme123!"
+      # SEED_ADMIN_NAME: "관리자"
     volumes:
       - db-data:/app/data
       - uploads-data:/app/storage/uploads
