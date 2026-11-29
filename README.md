@@ -198,6 +198,93 @@ SQLite는 파일 하나에 쓰기가 직렬화되는 구조라(WAL 모드로 동
 `DATABASE_URL`을 연결 문자열로 지정한 뒤 `prisma migrate dev`로 마이그레이션을
 재생성하면 됩니다(기존 SQLite 데이터는 별도 이관 스크립트가 필요합니다).
 
+### 7) AWS에 배포하기
+
+이 앱은 SQLite 파일 + 로컬 디스크 첨부파일 저장을 쓰므로, **영구 디스크가 붙는 단일
+인스턴스** 형태가 잘 맞습니다. Lambda/App Runner/Fargate+EFS 같은 서버리스·완전관리형
+서비스는 디스크가 영구적이지 않거나(요청마다 초기화) 여러 인스턴스가 같은 파일을
+동시에 써서 적합하지 않습니다. 아래는 **EC2 인스턴스 1대 + EBS(루트 볼륨) + Docker
+Compose** 기준 전체 과정입니다. (더 간단한 대안으로 Lightsail 인스턴스도 동일한 절차가
+그대로 적용됩니다.)
+
+**1. EC2 인스턴스 생성**
+- AMI: Ubuntu 24.04 LTS
+- 인스턴스 유형: `t3.micro`(프리티어) 또는 `t3.small` — 소규모 단체 트래픽엔 충분
+- 스토리지: 루트 EBS 볼륨 20GB(gp3)면 충분 (데이터·첨부파일 모두 여기 저장)
+- 키 페어: SSH 접속용 새 키 페어 생성/선택
+- 보안 그룹: 인바운드 `22`(본인 IP만), `80`, `443`(전체 허용) 열기
+- 생성 후 **Elastic IP**를 할당해 인스턴스에 연결(재부팅해도 IP 고정)
+
+**2. 도메인 연결 (HTTPS를 쓰려면 필수)**
+- 보유한 도메인의 A 레코드를 Elastic IP로 지정 (Route 53이든 다른 DNS든 무관)
+- 세션 쿠키가 `secure`이므로 **HTTPS 없이는 로그인이 되지 않습니다.**
+
+**3. 서버 준비 (SSH 접속 후)**
+```bash
+# Docker 설치
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER
+# 재로그인 후 적용됩니다. (exit 후 다시 ssh 접속)
+
+# Caddy 설치 (자동 HTTPS 리버스 프록시)
+sudo apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' \
+  | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' \
+  | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+sudo apt-get update && sudo apt-get install -y caddy
+```
+
+**4. 코드 배치 및 설정**
+```bash
+sudo mkdir -p /opt/first-ac-online && sudo chown $USER /opt/first-ac-online
+git clone <저장소 URL> /opt/first-ac-online
+cd /opt/first-ac-online
+
+# docker-compose.yml의 SEED_ADMIN_* 주석을 해제해 관리자 계정을 원하는 값으로 지정
+nano docker-compose.yml
+```
+
+**5. Caddy 설정 (HTTPS 리버스 프록시)**
+```bash
+sudo cp deploy/aws/Caddyfile /etc/caddy/Caddyfile
+sudo nano /etc/caddy/Caddyfile   # accounting.example.org 를 실제 도메인으로 수정
+sudo systemctl reload caddy
+```
+
+**6. 앱 실행**
+```bash
+docker compose up -d --build
+docker compose logs -f app   # 마이그레이션/시드 로그 확인 후 Ctrl+C로 빠져나오기
+```
+도메인으로 접속해 `/api/health`가 `{"status":"ok"}`를 반환하는지, 로그인 화면이
+뜨는지 확인하세요.
+
+**7. 백업을 S3로 자동화**
+```bash
+aws s3 mb s3://<원하는-버킷이름>   # 로컬에 aws cli가 설정되어 있어야 합니다
+# EC2 인스턴스에는 해당 버킷 쓰기 권한이 있는 IAM 역할을 연결하세요(정적 키보다 권장)
+
+crontab -e
+# 아래 줄 추가 (매일 새벽 3시 백업):
+# S3_BUCKET=s3://<버킷이름> 0 3 * * * /opt/first-ac-online/deploy/aws/backup-to-s3.sh >> /var/log/fac-backup.log 2>&1
+```
+스크립트는 `deploy/aws/backup-to-s3.sh`에 있으며, SQLite를 서비스 중단 없이
+온라인 백업(`VACUUM INTO`)한 뒤 첨부파일과 함께 S3에 업로드하고 오래된 백업을
+정리합니다.
+
+**8. 재부팅 대비**
+- `docker-compose.yml`의 서비스에 `restart: unless-stopped`가 이미 설정되어 있어
+  Docker 데몬이 뜨면 컨테이너도 자동으로 다시 올라옵니다.
+- `sudo systemctl enable docker caddy`로 두 서비스 모두 부팅 시 자동 시작되게 하세요.
+
+**9. 배포 업데이트 시**
+```bash
+cd /opt/first-ac-online
+git pull
+docker compose up -d --build   # 마이그레이션은 entrypoint가 자동 적용
+```
+
 ## 향후 확장 아이디어
 
 - 결재선(다단계 승인) 워크플로
