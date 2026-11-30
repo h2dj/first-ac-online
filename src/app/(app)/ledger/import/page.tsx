@@ -7,12 +7,13 @@ import {
 } from "@/lib/actions/bankImport";
 import { listAccounts } from "@/lib/actions/accounts";
 import { listProjects } from "@/lib/actions/projects";
+import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
 import { Badge, Card, EmptyState, PageHeader, PrimaryButton } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
-import { formatDate, formatWon, PAYMENT_METHOD_LABEL } from "@/lib/utils";
+import { financialAccountLabel, formatDate, formatWon, PAYMENT_METHOD_LABEL } from "@/lib/utils";
 import { PAYMENT_METHODS } from "@/types";
 
-type SearchParams = { imported?: string; skipped?: string };
+type SearchParams = { imported?: string; skipped?: string; matched?: string };
 
 export default async function BankImportPage({
   searchParams,
@@ -20,13 +21,15 @@ export default async function BankImportPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await searchParams;
-  const [pending, accounts, projects] = await Promise.all([
+  const [pending, accounts, projects, financialAccounts] = await Promise.all([
     listPendingImports(),
     listAccounts(),
     listProjects(),
+    listFinancialAccounts(),
   ]);
 
   const activeAccounts = accounts.filter((a) => a.isActive);
+  const activeFinancialAccounts = financialAccounts.filter((fa) => fa.isActive);
 
   return (
     <div>
@@ -39,6 +42,16 @@ export default async function BankImportPage({
         <div className="mb-6 rounded-md bg-brand-50 px-4 py-3 text-sm text-brand-700">
           {sp.imported}건을 새로 가져왔습니다
           {sp.skipped && Number(sp.skipped) > 0 ? ` (이미 가져온 거래 ${sp.skipped}건은 건너뜀)` : ""}.
+          {Number(sp.imported) > 0 && sp.matched === "0" && (
+            <span className="mt-1 block text-brand-500">
+              파일의 계좌번호가 등록된 통장과 일치하지 않아 자동 연결되지 않았습니다. 아래에서
+              직접 지정하거나,{" "}
+              <Link href="/settings/financial-accounts/new" className="underline">
+                통장/카드 관리
+              </Link>
+              에서 먼저 등록해 두면 다음부터 자동으로 연결됩니다.
+            </span>
+          )}
         </div>
       )}
 
@@ -89,6 +102,13 @@ export default async function BankImportPage({
               <tbody>
                 {pending.map((row) => {
                   const matchingAccounts = activeAccounts.filter((a) => a.type === row.type);
+                  const financialAccountOptions = activeFinancialAccounts.some(
+                    (fa) => fa.id === row.financialAccountId
+                  )
+                    ? activeFinancialAccounts
+                    : row.financialAccount
+                      ? [...activeFinancialAccounts, row.financialAccount]
+                      : activeFinancialAccounts;
                   const confirmRow = confirmImportedTransaction.bind(null, row.id);
                   const removeRow = deleteImportedTransaction.bind(null, row.id);
 
@@ -138,6 +158,18 @@ export default async function BankImportPage({
                               {PAYMENT_METHODS.map((m) => (
                                 <option key={m} value={m}>
                                   {PAYMENT_METHOD_LABEL[m]}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              name="financialAccountId"
+                              defaultValue={row.financialAccountId ?? ""}
+                              className="input py-1 text-xs"
+                            >
+                              <option value="">(통장/카드 미지정)</option>
+                              {financialAccountOptions.map((fa) => (
+                                <option key={fa.id} value={fa.id}>
+                                  {financialAccountLabel(fa)}
                                 </option>
                               ))}
                             </select>

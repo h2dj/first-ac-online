@@ -2,21 +2,26 @@ import { notFound } from "next/navigation";
 import { getLedgerEntry, updateLedgerEntry } from "@/lib/actions/ledger";
 import { listAccounts } from "@/lib/actions/accounts";
 import { listProjects } from "@/lib/actions/projects";
+import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
 import VoucherForm from "@/components/VoucherForm";
 import { Card, PageHeader } from "@/components/ui";
 
 export default async function EditVoucherPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [entry, accounts, projects] = await Promise.all([
+  const [entry, accounts, projects, financialAccounts] = await Promise.all([
     getLedgerEntry(id),
     listAccounts(),
     listProjects(),
+    listFinancialAccounts(),
   ]);
 
   if (!entry) notFound();
 
   const typeAccounts = accounts.filter(
     (a) => a.type === entry.type && (a.isActive || a.id === entry.accountId)
+  );
+  const availableFinancialAccounts = financialAccounts.filter(
+    (fa) => fa.isActive || fa.id === entry.financialAccountId
   );
   const typeLabel = entry.type === "INCOME" ? "수입" : "지출";
   const updateEntry = updateLedgerEntry.bind(null, id);
@@ -29,6 +34,7 @@ export default async function EditVoucherPage({ params }: { params: Promise<{ id
           action={updateEntry}
           accounts={typeAccounts}
           projects={projects}
+          financialAccounts={availableFinancialAccounts}
           typeLabel={typeLabel}
           submitLabel="수정 내용 저장"
           cancelHref={`/vouchers/${id}`}
@@ -36,6 +42,7 @@ export default async function EditVoucherPage({ params }: { params: Promise<{ id
             date: entry.date,
             accountId: entry.accountId,
             projectId: entry.projectId,
+            financialAccountId: entry.financialAccountId,
             amount: entry.amount,
             counterparty: entry.counterparty,
             description: entry.description,

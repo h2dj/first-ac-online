@@ -2,13 +2,15 @@ import Link from "next/link";
 import { listLedgerEntries, ledgerTotals, type LedgerFilter } from "@/lib/actions/ledger";
 import { listAccounts } from "@/lib/actions/accounts";
 import { listProjects } from "@/lib/actions/projects";
+import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
 import { Badge, Card, EmptyState, PageHeader, PrimaryButton, SecondaryButton, StatCard } from "@/components/ui";
-import { formatDate, formatWon } from "@/lib/utils";
+import { financialAccountLabel, formatDate, formatWon } from "@/lib/utils";
 
 type SearchParams = {
   type?: string;
   accountId?: string;
   projectId?: string;
+  financialAccountId?: string;
   from?: string;
   to?: string;
   q?: string;
@@ -25,22 +27,25 @@ export default async function LedgerPage({
     type: sp.type === "INCOME" || sp.type === "EXPENSE" ? sp.type : undefined,
     accountId: sp.accountId || undefined,
     projectId: sp.projectId || undefined,
+    financialAccountId: sp.financialAccountId || undefined,
     from: sp.from || undefined,
     to: sp.to || undefined,
     q: sp.q || undefined,
   };
 
-  const [entries, totals, accounts, projects] = await Promise.all([
+  const [entries, totals, accounts, projects, financialAccounts] = await Promise.all([
     listLedgerEntries(filter),
     ledgerTotals(filter),
     listAccounts(),
     listProjects(),
+    listFinancialAccounts(),
   ]);
 
   const exportParams = new URLSearchParams();
   if (filter.type) exportParams.set("type", filter.type);
   if (filter.accountId) exportParams.set("accountId", filter.accountId);
   if (filter.projectId) exportParams.set("projectId", filter.projectId);
+  if (filter.financialAccountId) exportParams.set("financialAccountId", filter.financialAccountId);
   if (filter.from) exportParams.set("from", filter.from);
   if (filter.to) exportParams.set("to", filter.to);
   if (filter.q) exportParams.set("q", filter.q);
@@ -113,6 +118,18 @@ export default async function LedgerPage({
           </label>
 
           <label className="block">
+            <span className="mb-1 block text-xs font-medium text-brand-600">통장/카드</span>
+            <select name="financialAccountId" defaultValue={sp.financialAccountId ?? ""} className="input">
+              <option value="">전체</option>
+              {financialAccounts.map((fa) => (
+                <option key={fa.id} value={fa.id}>
+                  {financialAccountLabel(fa)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
             <span className="mb-1 block text-xs font-medium text-brand-600">시작일</span>
             <input type="date" name="from" defaultValue={sp.from ?? ""} className="input" />
           </label>
@@ -153,6 +170,7 @@ export default async function LedgerPage({
                   <th className="py-2 pr-3">구분</th>
                   <th className="py-2 pr-3">계정과목</th>
                   <th className="py-2 pr-3">사업</th>
+                  <th className="py-2 pr-3">통장/카드</th>
                   <th className="py-2 pr-3">적요</th>
                   <th className="py-2 pr-3">거래처</th>
                   <th className="py-2 pr-3 text-right">금액</th>
@@ -172,6 +190,9 @@ export default async function LedgerPage({
                     </td>
                     <td className="py-2 pr-3 whitespace-nowrap text-brand-700">{entry.account.name}</td>
                     <td className="py-2 pr-3 whitespace-nowrap text-brand-500">{entry.project?.name ?? "-"}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap text-brand-500">
+                      {entry.financialAccount ? financialAccountLabel(entry.financialAccount) : "-"}
+                    </td>
                     <td className="py-2 pr-3 text-brand-700">{entry.description}</td>
                     <td className="py-2 pr-3 whitespace-nowrap text-brand-500">{entry.counterparty ?? "-"}</td>
                     <td className="py-2 pr-3 whitespace-nowrap text-right font-medium text-brand-900">

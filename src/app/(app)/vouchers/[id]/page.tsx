@@ -4,7 +4,7 @@ import { getOrganization } from "@/lib/actions/organization";
 import { Badge, Card, PageHeader, SecondaryButton, PrimaryButton } from "@/components/ui";
 import PrintButton from "@/components/PrintButton";
 import DeleteButton from "@/components/DeleteButton";
-import { formatDate, formatFileSize, formatWon, PAYMENT_METHOD_LABEL } from "@/lib/utils";
+import { financialAccountLabel, formatDate, formatFileSize, formatWon, PAYMENT_METHOD_LABEL } from "@/lib/utils";
 
 export default async function VoucherViewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -53,6 +53,7 @@ export default async function VoucherViewPage({ params }: { params: Promise<{ id
           <Row label="사업/프로젝트" value={entry.project?.name ?? "미지정"} />
           <Row label="금액" value={formatWon(entry.amount)} emphasize />
           <Row label="결제 수단" value={PAYMENT_METHOD_LABEL[entry.paymentMethod] ?? entry.paymentMethod} />
+          <Row label="통장/카드" value={financialAccountLabel(entry.financialAccount)} />
           <Row label="거래처/지급처" value={entry.counterparty ?? "-"} />
           <Row label="증빙" value={entry.attachmentNote ?? "-"} />
           <Row label="결의자" value={entry.drafterName ?? "-"} />

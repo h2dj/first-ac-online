@@ -75,13 +75,21 @@ const ADMIN_SETTINGS_ITEM: NavItem = {
   match: (p) => p.startsWith("/settings/users"),
 };
 
+const ADMIN_FINANCIAL_ACCOUNTS_ITEM: NavItem = {
+  href: "/settings/financial-accounts",
+  label: "통장/카드 관리",
+  match: (p) => p.startsWith("/settings/financial-accounts"),
+};
+
 export default function Sidebar({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
   const navGroups: NavGroup[] = [
     ...BASE_NAV_GROUPS,
     {
       title: "설정",
-      items: isAdmin ? [...SETTINGS_ITEMS, ADMIN_SETTINGS_ITEM] : SETTINGS_ITEMS,
+      items: isAdmin
+        ? [...SETTINGS_ITEMS, ADMIN_FINANCIAL_ACCOUNTS_ITEM, ADMIN_SETTINGS_ITEM]
+        : SETTINGS_ITEMS,
     },
   ];
 

@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
 import { generateVoucherNo } from "@/lib/actions/ledger";
+import { findFinancialAccountByNumber } from "@/lib/actions/financialAccounts";
 import { parseBankStatement, type BankType } from "@/lib/bankImport";
 import { EntryType, PaymentMethod } from "@/types";
 
@@ -19,6 +20,7 @@ export async function listPendingImports() {
 
   return prisma.importedTransaction.findMany({
     where: { status: "PENDING" },
+    include: { financialAccount: true },
     orderBy: [{ transactionDate: "desc" }, { transactionTime: "desc" }],
   });
 }
@@ -45,6 +47,9 @@ export async function uploadBankStatement(formData: FormData) {
     throw new Error("파일에서 거래 내역을 찾지 못했습니다.");
   }
 
+  // 파일에 찍힌 계좌번호로 등록된 통장을 찾아 자동으로 연결합니다 (없으면 null).
+  const matchedAccount = await findFinancialAccountByNumber(statement.accountNumber);
+
   let created = 0;
   let skipped = 0;
 
@@ -54,6 +59,7 @@ export async function uploadBankStatement(formData: FormData) {
         data: {
           bankName: statement.bankName,
           accountNumber: statement.accountNumber,
+          financialAccountId: matchedAccount?.id ?? null,
           sourceFileName: file.name,
           transactionDate: row.transactionDate,
           transactionTime: row.transactionTime,
@@ -78,7 +84,8 @@ export async function uploadBankStatement(formData: FormData) {
   }
 
   revalidatePath("/ledger/import");
-  redirect(`/ledger/import?imported=${created}&skipped=${skipped}`);
+  const matchedParam = matchedAccount ? "1" : "0";
+  redirect(`/ledger/import?imported=${created}&skipped=${skipped}&matched=${matchedParam}`);
 }
 
 /** 대기 중인 가져온 거래에 계정과목을 지정해 원장에 확정합니다. */
@@ -93,6 +100,7 @@ export async function confirmImportedTransaction(id: string, formData: FormData)
   if (!accountId) throw new Error("계정과목을 선택하세요.");
 
   const projectId = emptyToNull(formData.get("projectId"));
+  const financialAccountId = emptyToNull(formData.get("financialAccountId")) ?? imported.financialAccountId;
   const description =
     emptyToNull(formData.get("description")) ??
     imported.memo ??
@@ -111,6 +119,7 @@ export async function confirmImportedTransaction(id: string, formData: FormData)
       date: imported.transactionDate,
       accountId,
       projectId,
+      financialAccountId,
       amount: imported.amount,
       counterparty,
       description,

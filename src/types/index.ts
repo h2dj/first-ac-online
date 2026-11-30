@@ -10,3 +10,6 @@ export const PAYMENT_METHODS: PaymentMethod[] = ["CASH", "TRANSFER", "CARD", "OT
 
 export type UserRole = "ADMIN" | "STAFF";
 export const USER_ROLES: UserRole[] = ["ADMIN", "STAFF"];
+
+export type FinancialAccountType = "BANK" | "CARD";
+export const FINANCIAL_ACCOUNT_TYPES: FinancialAccountType[] = ["BANK", "CARD"];
