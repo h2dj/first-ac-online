@@ -59,6 +59,7 @@ export default async function LedgerPage({
             >
               엑셀 다운로드
             </a>
+            <SecondaryButton href="/ledger/import">은행거래 가져오기</SecondaryButton>
             <SecondaryButton href="/vouchers/income/new">+ 수입 결의</SecondaryButton>
             <PrimaryButton href="/vouchers/expense/new">+ 지출 결의</PrimaryButton>
           </div>

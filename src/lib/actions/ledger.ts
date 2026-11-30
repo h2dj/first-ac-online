@@ -72,7 +72,7 @@ export async function ledgerTotals(filter: LedgerFilter = {}) {
 }
 
 /** 결의서 번호를 채번합니다. 예: EXP-2026-0001 */
-async function generateVoucherNo(type: EntryType, date: Date): Promise<string> {
+export async function generateVoucherNo(type: EntryType, date: Date): Promise<string> {
   const prefix = type === "INCOME" ? "INC" : "EXP";
   const year = date.getFullYear();
   const yearStart = new Date(year, 0, 1);

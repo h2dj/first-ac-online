@@ -39,7 +39,7 @@ export default function VoucherForm({
   const dateValue = defaults?.date ? toDateInputValue(defaults.date) : todayInputValue();
 
   return (
-    <form action={action} encType="multipart/form-data" className="space-y-5">
+    <form action={action} className="space-y-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="날짜" required>
           <input
