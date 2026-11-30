@@ -1,6 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  experimental: {
+    serverActions: {
+      // 처음엑셀회계 가져오기(.xlsm) 등 큰 파일 업로드를 허용하기 위해 기본 1MB에서 늘립니다.
+      bodySizeLimit: "25mb",
+    },
+  },
   async headers() {
     return [
       {

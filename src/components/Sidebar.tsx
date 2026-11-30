@@ -81,6 +81,12 @@ const ADMIN_FINANCIAL_ACCOUNTS_ITEM: NavItem = {
   match: (p) => p.startsWith("/settings/financial-accounts"),
 };
 
+const ADMIN_LEGACY_IMPORT_ITEM: NavItem = {
+  href: "/settings/legacy-import",
+  label: "처음엑셀회계 가져오기",
+  match: (p) => p.startsWith("/settings/legacy-import"),
+};
+
 export default function Sidebar({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
   const navGroups: NavGroup[] = [
@@ -88,7 +94,7 @@ export default function Sidebar({ isAdmin }: { isAdmin: boolean }) {
     {
       title: "설정",
       items: isAdmin
-        ? [...SETTINGS_ITEMS, ADMIN_FINANCIAL_ACCOUNTS_ITEM, ADMIN_SETTINGS_ITEM]
+        ? [...SETTINGS_ITEMS, ADMIN_FINANCIAL_ACCOUNTS_ITEM, ADMIN_LEGACY_IMPORT_ITEM, ADMIN_SETTINGS_ITEM]
         : SETTINGS_ITEMS,
     },
   ];
