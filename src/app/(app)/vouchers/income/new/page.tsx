@@ -1,12 +1,18 @@
 import { listAccounts } from "@/lib/actions/accounts";
 import { listProjects } from "@/lib/actions/projects";
+import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
 import { createLedgerEntry } from "@/lib/actions/ledger";
 import VoucherForm from "@/components/VoucherForm";
 import { Card, PageHeader } from "@/components/ui";
 
 export default async function NewIncomeVoucherPage() {
-  const [accounts, projects] = await Promise.all([listAccounts(), listProjects()]);
+  const [accounts, projects, financialAccounts] = await Promise.all([
+    listAccounts(),
+    listProjects(),
+    listFinancialAccounts(),
+  ]);
   const incomeAccounts = accounts.filter((a) => a.type === "INCOME" && a.isActive);
+  const activeFinancialAccounts = financialAccounts.filter((fa) => fa.isActive);
 
   const createIncome = createLedgerEntry.bind(null, "INCOME");
 
@@ -18,6 +24,7 @@ export default async function NewIncomeVoucherPage() {
           action={createIncome}
           accounts={incomeAccounts}
           projects={projects}
+          financialAccounts={activeFinancialAccounts}
           typeLabel="수입"
           submitLabel="수입 결의서 등록"
           cancelHref="/ledger"

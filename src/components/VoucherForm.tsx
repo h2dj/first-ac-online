@@ -1,14 +1,24 @@
-import { PAYMENT_METHOD_LABEL, todayInputValue, toDateInputValue } from "@/lib/utils";
+import { financialAccountLabel, PAYMENT_METHOD_LABEL, todayInputValue, toDateInputValue } from "@/lib/utils";
 import { PrimaryButton, SecondaryButton } from "@/components/ui";
 import { PAYMENT_METHODS } from "@/types";
 
 type AccountOption = { id: string; code: string; name: string };
 type ProjectOption = { id: string; name: string };
+type FinancialAccountOption = {
+  id: string;
+  type: string;
+  name: string;
+  bankName: string | null;
+  accountNumber: string | null;
+  cardCompany: string | null;
+  cardNumberMasked: string | null;
+};
 
 type Defaults = {
   date?: Date | string;
   accountId?: string;
   projectId?: string | null;
+  financialAccountId?: string | null;
   amount?: number;
   counterparty?: string | null;
   description?: string;
@@ -23,6 +33,7 @@ export default function VoucherForm({
   action,
   accounts,
   projects,
+  financialAccounts,
   typeLabel,
   defaults,
   submitLabel,
@@ -31,6 +42,7 @@ export default function VoucherForm({
   action: (formData: FormData) => void;
   accounts: AccountOption[];
   projects: ProjectOption[];
+  financialAccounts: FinancialAccountOption[];
   typeLabel: string;
   defaults?: Defaults;
   submitLabel: string;
@@ -103,6 +115,17 @@ export default function VoucherForm({
             {PAYMENT_METHODS.map((m) => (
               <option key={m} value={m}>
                 {PAYMENT_METHOD_LABEL[m]}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="통장/카드">
+          <select name="financialAccountId" defaultValue={defaults?.financialAccountId ?? ""} className="input">
+            <option value="">(미지정)</option>
+            {financialAccounts.map((fa) => (
+              <option key={fa.id} value={fa.id}>
+                {financialAccountLabel(fa)}
               </option>
             ))}
           </select>

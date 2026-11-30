@@ -12,6 +12,7 @@ export type LedgerFilter = {
   type?: EntryType;
   accountId?: string;
   projectId?: string;
+  financialAccountId?: string;
   from?: string;
   to?: string;
   q?: string;
@@ -25,6 +26,7 @@ export async function listLedgerEntries(filter: LedgerFilter = {}) {
   if (filter.type) where.type = filter.type;
   if (filter.accountId) where.accountId = filter.accountId;
   if (filter.projectId) where.projectId = filter.projectId;
+  if (filter.financialAccountId) where.financialAccountId = filter.financialAccountId;
 
   if (filter.from || filter.to) {
     where.date = {};
@@ -46,7 +48,7 @@ export async function listLedgerEntries(filter: LedgerFilter = {}) {
 
   return prisma.ledgerEntry.findMany({
     where,
-    include: { account: true, project: true },
+    include: { account: true, project: true, financialAccount: true },
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
   });
 }
@@ -56,7 +58,7 @@ export async function getLedgerEntry(id: string) {
 
   return prisma.ledgerEntry.findUnique({
     where: { id },
-    include: { account: true, project: true, attachments: true },
+    include: { account: true, project: true, financialAccount: true, attachments: true },
   });
 }
 
@@ -147,6 +149,7 @@ export async function createLedgerEntry(type: EntryType, formData: FormData) {
       date,
       accountId,
       projectId,
+      financialAccountId: emptyToNull(formData.get("financialAccountId")),
       amount,
       counterparty: emptyToNull(formData.get("counterparty")),
       description,
@@ -190,6 +193,7 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
       date: new Date(dateRaw),
       accountId,
       projectId: emptyToNull(formData.get("projectId")),
+      financialAccountId: emptyToNull(formData.get("financialAccountId")),
       amount,
       counterparty: emptyToNull(formData.get("counterparty")),
       description,

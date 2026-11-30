@@ -2,7 +2,7 @@ import "server-only";
 
 import ExcelJS from "exceljs";
 import type { Statement } from "@/lib/actions/reports";
-import { ENTRY_TYPE_LABEL, PAYMENT_METHOD_LABEL } from "@/lib/utils";
+import { ENTRY_TYPE_LABEL, financialAccountLabel, PAYMENT_METHOD_LABEL } from "@/lib/utils";
 
 type LedgerEntryRow = {
   voucherNo: string;
@@ -10,6 +10,14 @@ type LedgerEntryRow = {
   date: Date;
   account: { code: string; name: string };
   project: { name: string } | null;
+  financialAccount: {
+    type: string;
+    name: string;
+    bankName: string | null;
+    accountNumber: string | null;
+    cardCompany: string | null;
+    cardNumberMasked: string | null;
+  } | null;
   amount: number;
   counterparty: string | null;
   description: string;
@@ -46,6 +54,7 @@ export async function buildLedgerWorkbookBuffer(entries: LedgerEntryRow[], orgNa
     { header: "계정코드", key: "accountCode", width: 10 },
     { header: "계정과목", key: "accountName", width: 16 },
     { header: "사업", key: "project", width: 20 },
+    { header: "통장/카드", key: "financialAccount", width: 22 },
     { header: "적요", key: "description", width: 30 },
     { header: "거래처", key: "counterparty", width: 16 },
     { header: "결제수단", key: "paymentMethod", width: 10 },
@@ -67,6 +76,7 @@ export async function buildLedgerWorkbookBuffer(entries: LedgerEntryRow[], orgNa
       accountCode: entry.account.code,
       accountName: entry.account.name,
       project: entry.project?.name ?? "",
+      financialAccount: entry.financialAccount ? financialAccountLabel(entry.financialAccount) : "",
       description: entry.description,
       counterparty: entry.counterparty ?? "",
       paymentMethod: PAYMENT_METHOD_LABEL[entry.paymentMethod] ?? entry.paymentMethod,

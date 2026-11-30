@@ -59,3 +59,23 @@ export const PAYMENT_METHOD_LABEL: Record<string, string> = {
   CARD: "카드",
   OTHER: "기타",
 };
+
+export type FinancialAccountLike = {
+  type: string;
+  name: string;
+  bankName: string | null;
+  accountNumber: string | null;
+  cardCompany: string | null;
+  cardNumberMasked: string | null;
+};
+
+/** 통장/카드를 "별칭 (은행명 계좌번호)" 또는 "별칭 (카드사 카드번호)" 형태로 표시합니다. */
+export function financialAccountLabel(fa: FinancialAccountLike | null | undefined): string {
+  if (!fa) return "미지정";
+  if (fa.type === "BANK") {
+    const detail = [fa.bankName, fa.accountNumber].filter(Boolean).join(" ");
+    return detail ? `${fa.name} (${detail})` : fa.name;
+  }
+  const detail = [fa.cardCompany, fa.cardNumberMasked].filter(Boolean).join(" ");
+  return detail ? `${fa.name} (${detail})` : fa.name;
+}
