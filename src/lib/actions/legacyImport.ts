@@ -21,7 +21,8 @@ type ImportSummary = {
 };
 
 export async function importLegacyWorkbook(formData: FormData) {
-  await requireAdmin();
+  const admin = await requireAdmin();
+  const organizationId = admin.organizationId as string;
 
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
@@ -46,26 +47,31 @@ export async function importLegacyWorkbook(formData: FormData) {
 
   // 1) 계정과목: 이미 같은 코드가 있으면 건드리지 않습니다 (비파괴적).
   for (const a of parsed.accounts) {
-    const existing = await prisma.account.findUnique({ where: { code: a.code } });
+    const existing = await prisma.account.findUnique({
+      where: { organizationId_code: { organizationId, code: a.code } },
+    });
     if (existing) {
       summary.accountsSkipped += 1;
       continue;
     }
     await prisma.account.create({
-      data: { code: a.code, name: a.name, type: a.type },
+      data: { organizationId, code: a.code, name: a.name, type: a.type },
     });
     summary.accountsCreated += 1;
   }
 
   // 2) 프로젝트/사업: 이미 같은 코드가 있으면 건드리지 않습니다.
   for (const p of parsed.projects) {
-    const existing = await prisma.project.findUnique({ where: { code: p.code } });
+    const existing = await prisma.project.findUnique({
+      where: { organizationId_code: { organizationId, code: p.code } },
+    });
     if (existing) {
       summary.projectsSkipped += 1;
       continue;
     }
     await prisma.project.create({
       data: {
+        organizationId,
         code: p.code,
         name: p.name,
         description: p.description,
@@ -84,7 +90,7 @@ export async function importLegacyWorkbook(formData: FormData) {
   for (const fa of parsed.financialAccounts) {
     if (fa.kind === "BANK") {
       const existing = await prisma.financialAccount.findUnique({
-        where: { accountNumber: fa.accountNumber },
+        where: { organizationId_accountNumber: { organizationId, accountNumber: fa.accountNumber } },
       });
       if (existing) {
         bankNumberToId.set(fa.accountNumber, existing.id);
@@ -93,6 +99,7 @@ export async function importLegacyWorkbook(formData: FormData) {
       }
       const created = await prisma.financialAccount.create({
         data: {
+          organizationId,
           type: "BANK",
           name: fa.name,
           bankName: fa.bankName,
@@ -103,7 +110,7 @@ export async function importLegacyWorkbook(formData: FormData) {
       summary.financialCreated += 1;
     } else {
       const existing = await prisma.financialAccount.findFirst({
-        where: { type: "CARD", name: fa.name, cardCompany: fa.cardCompany },
+        where: { organizationId, type: "CARD", name: fa.name, cardCompany: fa.cardCompany },
       });
       if (existing) {
         cardNumberToId.set(fa.cardNumberFull, existing.id);
@@ -112,6 +119,7 @@ export async function importLegacyWorkbook(formData: FormData) {
       }
       const created = await prisma.financialAccount.create({
         data: {
+          organizationId,
           type: "CARD",
           name: fa.name,
           cardCompany: fa.cardCompany,
@@ -125,19 +133,25 @@ export async function importLegacyWorkbook(formData: FormData) {
 
   // 코드 → id 조회용 맵 (원장 가져오기에 사용)
   const accountCodeToId = new Map(
-    (await prisma.account.findMany({ select: { id: true, code: true } })).map((a) => [a.code, a.id])
+    (await prisma.account.findMany({ where: { organizationId }, select: { id: true, code: true } })).map((a) => [
+      a.code,
+      a.id,
+    ])
   );
   const projectCodeToId = new Map(
-    (await prisma.project.findMany({ where: { code: { not: null } }, select: { id: true, code: true } })).map(
-      (p) => [p.code as string, p.id]
-    )
+    (
+      await prisma.project.findMany({
+        where: { organizationId, code: { not: null } },
+        select: { id: true, code: true },
+      })
+    ).map((p) => [p.code as string, p.id])
   );
 
   // 4) 원장: memo의 [처음엑셀회계#N] 마커로 재실행 시 중복 생성을 막습니다.
   const existingKeys = new Set(
     (
       await prisma.ledgerEntry.findMany({
-        where: { memo: { contains: "처음엑셀회계#" } },
+        where: { organizationId, memo: { contains: "처음엑셀회계#" } },
         select: { memo: true },
       })
     ).map((e) => e.memo)
@@ -161,10 +175,11 @@ export async function importLegacyWorkbook(formData: FormData) {
       ? bankNumberToId.get(row.financialAccountKey) ?? cardNumberToId.get(row.financialAccountKey) ?? null
       : null;
 
-    const voucherNo = await generateVoucherNo(row.type, row.date);
+    const voucherNo = await generateVoucherNo(organizationId, row.type, row.date);
 
     await prisma.ledgerEntry.create({
       data: {
+        organizationId,
         voucherNo,
         type: row.type,
         date: row.date,

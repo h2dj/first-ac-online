@@ -7,15 +7,24 @@ import { AccountType } from "@/types";
 import { requireAdmin, requireUser } from "@/lib/auth/session";
 
 export async function listAccounts() {
-  await requireUser();
+  const user = await requireUser();
 
   return prisma.account.findMany({
+    where: { organizationId: user.organizationId ?? "" },
     orderBy: [{ type: "asc" }, { sortOrder: "asc" }, { code: "asc" }],
   });
 }
 
+async function requireOwnAccount(id: string, organizationId: string | null) {
+  const account = await prisma.account.findUnique({ where: { id } });
+  if (!account || account.organizationId !== organizationId) {
+    throw new Error("계정과목을 찾을 수 없습니다.");
+  }
+  return account;
+}
+
 export async function createAccount(formData: FormData) {
-  await requireAdmin();
+  const admin = await requireAdmin();
 
   const code = String(formData.get("code") ?? "").trim();
   const name = String(formData.get("name") ?? "").trim();
@@ -28,7 +37,7 @@ export async function createAccount(formData: FormData) {
   }
 
   await prisma.account.create({
-    data: { code, name, type, description, sortOrder },
+    data: { organizationId: admin.organizationId as string, code, name, type, description, sortOrder },
   });
 
   revalidatePath("/settings/accounts");
@@ -36,7 +45,8 @@ export async function createAccount(formData: FormData) {
 }
 
 export async function updateAccount(id: string, formData: FormData) {
-  await requireAdmin();
+  const admin = await requireAdmin();
+  await requireOwnAccount(id, admin.organizationId);
 
   const code = String(formData.get("code") ?? "").trim();
   const name = String(formData.get("name") ?? "").trim();
@@ -55,7 +65,8 @@ export async function updateAccount(id: string, formData: FormData) {
 }
 
 export async function deleteAccount(id: string) {
-  await requireAdmin();
+  const admin = await requireAdmin();
+  await requireOwnAccount(id, admin.organizationId);
 
   const inUse = await prisma.ledgerEntry.count({ where: { accountId: id } });
   if (inUse > 0) {

@@ -7,16 +7,19 @@ import { ProjectStatus } from "@/types";
 import { requireUser } from "@/lib/auth/session";
 
 export async function listProjects() {
-  await requireUser();
+  const user = await requireUser();
 
   return prisma.project.findMany({
+    where: { organizationId: user.organizationId ?? "" },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
   });
 }
 
 export async function getProject(id: string) {
-  await requireUser();
-  return prisma.project.findUnique({ where: { id } });
+  const user = await requireUser();
+  const project = await prisma.project.findUnique({ where: { id } });
+  if (!project || project.organizationId !== user.organizationId) return null;
+  return project;
 }
 
 function emptyToNull(value: FormDataEntryValue | null): string | null {
@@ -25,7 +28,7 @@ function emptyToNull(value: FormDataEntryValue | null): string | null {
 }
 
 export async function createProject(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
 
   const name = String(formData.get("name") ?? "").trim();
   if (!name) throw new Error("사업명은 필수입니다.");
@@ -36,6 +39,7 @@ export async function createProject(formData: FormData) {
 
   await prisma.project.create({
     data: {
+      organizationId: user.organizationId as string,
       name,
       code: emptyToNull(formData.get("code")),
       description: emptyToNull(formData.get("description")),
@@ -51,8 +55,17 @@ export async function createProject(formData: FormData) {
   redirect("/projects");
 }
 
+async function requireOwnProject(id: string, organizationId: string | null) {
+  const project = await prisma.project.findUnique({ where: { id } });
+  if (!project || project.organizationId !== organizationId) {
+    throw new Error("사업을 찾을 수 없습니다.");
+  }
+  return project;
+}
+
 export async function updateProject(id: string, formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await requireOwnProject(id, user.organizationId);
 
   const name = String(formData.get("name") ?? "").trim();
   if (!name) throw new Error("사업명은 필수입니다.");
@@ -81,7 +94,8 @@ export async function updateProject(id: string, formData: FormData) {
 }
 
 export async function deleteProject(id: string) {
-  await requireUser();
+  const user = await requireUser();
+  await requireOwnProject(id, user.organizationId);
 
   const inUse = await prisma.ledgerEntry.count({ where: { projectId: id } });
   if (inUse > 0) {
@@ -93,7 +107,8 @@ export async function deleteProject(id: string) {
 
 /** 사업별 수입/지출 집계 (사업 상세 및 예산 대비 집행 현황에 사용) */
 export async function getProjectSummary(id: string) {
-  await requireUser();
+  const user = await requireUser();
+  await requireOwnProject(id, user.organizationId);
 
   const [incomeAgg, expenseAgg] = await Promise.all([
     prisma.ledgerEntry.aggregate({

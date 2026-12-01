@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/auth/session";
 
 export type StatementFilter = {
   from?: string;
@@ -26,7 +27,10 @@ export type Statement = {
 
 /** 기간/사업 조건에 따른 수지계산서(결산서)를 생성합니다. */
 export async function buildStatement(filter: StatementFilter): Promise<Statement> {
-  const where: Record<string, unknown> = {};
+  const user = await requireUser();
+  const organizationId = user.organizationId ?? "";
+
+  const where: Record<string, unknown> = { organizationId };
 
   if (filter.from || filter.to) {
     const dateFilter: { gte?: Date; lte?: Date } = {};
@@ -75,7 +79,7 @@ export async function buildStatement(filter: StatementFilter): Promise<Statement
   let projectName: string | undefined;
   if (filter.projectId) {
     const project = await prisma.project.findUnique({ where: { id: filter.projectId } });
-    projectName = project?.name;
+    if (project && project.organizationId === organizationId) projectName = project.name;
   }
 
   return {
@@ -92,21 +96,25 @@ export async function buildStatement(filter: StatementFilter): Promise<Statement
 
 /** 대시보드용 이번 회계연도 요약 */
 export async function getDashboardSummary() {
+  const user = await requireUser();
+  const organizationId = user.organizationId ?? "";
+
   const now = new Date();
   const yearStart = new Date(now.getFullYear(), 0, 1);
   const yearEnd = new Date(now.getFullYear() + 1, 0, 1);
 
   const [incomeAgg, expenseAgg, projectCount, recentEntries] = await Promise.all([
     prisma.ledgerEntry.aggregate({
-      where: { type: "INCOME", date: { gte: yearStart, lt: yearEnd } },
+      where: { organizationId, type: "INCOME", date: { gte: yearStart, lt: yearEnd } },
       _sum: { amount: true },
     }),
     prisma.ledgerEntry.aggregate({
-      where: { type: "EXPENSE", date: { gte: yearStart, lt: yearEnd } },
+      where: { organizationId, type: "EXPENSE", date: { gte: yearStart, lt: yearEnd } },
       _sum: { amount: true },
     }),
-    prisma.project.count({ where: { status: "ACTIVE" } }),
+    prisma.project.count({ where: { organizationId, status: "ACTIVE" } }),
     prisma.ledgerEntry.findMany({
+      where: { organizationId },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       take: 8,
       include: { account: true, project: true },

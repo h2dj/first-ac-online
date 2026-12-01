@@ -8,11 +8,14 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  await requireUser();
+  const user = await requireUser();
   const { id } = await params;
 
-  const attachment = await prisma.attachment.findUnique({ where: { id } });
-  if (!attachment) {
+  const attachment = await prisma.attachment.findUnique({
+    where: { id },
+    include: { ledgerEntry: { select: { organizationId: true } } },
+  });
+  if (!attachment || attachment.ledgerEntry.organizationId !== user.organizationId) {
     return NextResponse.json({ error: "파일을 찾을 수 없습니다." }, { status: 404 });
   }
 

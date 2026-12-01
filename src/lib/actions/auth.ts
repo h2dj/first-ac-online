@@ -43,7 +43,7 @@ export async function login(formData: FormData) {
   resetAttempts(ipKey);
   resetAttempts(emailKey);
   await createSession(user.id);
-  redirect("/");
+  redirect(user.role === "SYSTEM_ADMIN" ? "/system" : "/");
 }
 
 export async function logout() {
@@ -52,12 +52,15 @@ export async function logout() {
 }
 
 export async function listUsers() {
-  await requireAdmin();
-  return prisma.user.findMany({ orderBy: [{ createdAt: "asc" }] });
+  const admin = await requireAdmin();
+  return prisma.user.findMany({
+    where: { organizationId: admin.organizationId },
+    orderBy: [{ createdAt: "asc" }],
+  });
 }
 
 export async function createUser(formData: FormData) {
-  await requireAdmin();
+  const admin = await requireAdmin();
 
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const name = String(formData.get("name") ?? "").trim();
@@ -66,12 +69,13 @@ export async function createUser(formData: FormData) {
 
   if (!email || !name || !password) throw new Error("이메일, 이름, 비밀번호는 필수입니다.");
   if (password.length < 8) throw new Error("비밀번호는 8자 이상이어야 합니다.");
+  if (role !== "ADMIN" && role !== "STAFF") throw new Error("역할은 관리자 또는 실무자만 선택할 수 있습니다.");
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) throw new Error("이미 등록된 이메일입니다.");
 
   await prisma.user.create({
-    data: { email, name, role, passwordHash: hashPassword(password) },
+    data: { email, name, role, organizationId: admin.organizationId, passwordHash: hashPassword(password) },
   });
 
   revalidatePath("/settings/users");
@@ -82,7 +86,9 @@ export async function toggleUserActive(id: string) {
   const admin = await requireAdmin();
 
   const target = await prisma.user.findUnique({ where: { id } });
-  if (!target) throw new Error("사용자를 찾을 수 없습니다.");
+  if (!target || target.organizationId !== admin.organizationId) {
+    throw new Error("사용자를 찾을 수 없습니다.");
+  }
   if (target.id === admin.id && target.isActive) {
     throw new Error("본인 계정은 비활성화할 수 없습니다.");
   }
@@ -96,9 +102,15 @@ export async function deleteUser(id: string) {
 
   if (id === admin.id) throw new Error("본인 계정은 삭제할 수 없습니다.");
 
-  const remainingAdmins = await prisma.user.count({ where: { role: "ADMIN", isActive: true, id: { not: id } } });
   const target = await prisma.user.findUnique({ where: { id } });
-  if (target?.role === "ADMIN" && remainingAdmins === 0) {
+  if (!target || target.organizationId !== admin.organizationId) {
+    throw new Error("사용자를 찾을 수 없습니다.");
+  }
+
+  const remainingAdmins = await prisma.user.count({
+    where: { role: "ADMIN", isActive: true, organizationId: admin.organizationId, id: { not: id } },
+  });
+  if (target.role === "ADMIN" && remainingAdmins === 0) {
     throw new Error("최소 1명의 관리자 계정은 유지해야 합니다.");
   }
 

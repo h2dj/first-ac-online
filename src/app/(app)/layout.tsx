@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import { getOrganization } from "@/lib/actions/organization";
 import { requireUser } from "@/lib/auth/session";
@@ -9,6 +10,7 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const user = await requireUser();
+  if (user.role === "SYSTEM_ADMIN") redirect("/system");
   const org = await getOrganization();
 
   return (

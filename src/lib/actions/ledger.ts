@@ -19,9 +19,9 @@ export type LedgerFilter = {
 };
 
 export async function listLedgerEntries(filter: LedgerFilter = {}) {
-  await requireUser();
+  const user = await requireUser();
 
-  const where: Prisma.LedgerEntryWhereInput = {};
+  const where: Prisma.LedgerEntryWhereInput = { organizationId: user.organizationId ?? "" };
 
   if (filter.type) where.type = filter.type;
   if (filter.accountId) where.accountId = filter.accountId;
@@ -54,12 +54,14 @@ export async function listLedgerEntries(filter: LedgerFilter = {}) {
 }
 
 export async function getLedgerEntry(id: string) {
-  await requireUser();
+  const user = await requireUser();
 
-  return prisma.ledgerEntry.findUnique({
+  const entry = await prisma.ledgerEntry.findUnique({
     where: { id },
     include: { account: true, project: true, financialAccount: true, attachments: true },
   });
+  if (!entry || entry.organizationId !== user.organizationId) return null;
+  return entry;
 }
 
 export async function ledgerTotals(filter: LedgerFilter = {}) {
@@ -73,21 +75,23 @@ export async function ledgerTotals(filter: LedgerFilter = {}) {
   return { totalIncome, totalExpense, balance: totalIncome - totalExpense, count: entries.length };
 }
 
-/** 결의서 번호를 채번합니다. 예: EXP-2026-0001 */
-export async function generateVoucherNo(type: EntryType, date: Date): Promise<string> {
+/** 결의서 번호를 채번합니다 (단체별로 독립적인 채번). 예: EXP-2026-0001 */
+export async function generateVoucherNo(organizationId: string, type: EntryType, date: Date): Promise<string> {
   const prefix = type === "INCOME" ? "INC" : "EXP";
   const year = date.getFullYear();
   const yearStart = new Date(year, 0, 1);
   const yearEnd = new Date(year + 1, 0, 1);
 
   const count = await prisma.ledgerEntry.count({
-    where: { type, date: { gte: yearStart, lt: yearEnd } },
+    where: { organizationId, type, date: { gte: yearStart, lt: yearEnd } },
   });
 
   const seq = String(count + 1).padStart(4, "0");
   const candidate = `${prefix}-${year}-${seq}`;
 
-  const exists = await prisma.ledgerEntry.findUnique({ where: { voucherNo: candidate } });
+  const exists = await prisma.ledgerEntry.findUnique({
+    where: { organizationId_voucherNo: { organizationId, voucherNo: candidate } },
+  });
   if (!exists) return candidate;
 
   // 드물게 충돌하는 경우 타임스탬프를 덧붙여 고유성을 보장합니다.
@@ -121,8 +125,34 @@ async function saveAttachmentsForEntry(entryId: string, files: File[]) {
   }
 }
 
+/** accountId/projectId/financialAccountId가 같은 단체 소유인지 확인합니다 (다른 단체 데이터 참조 방지). */
+async function assertOwnReferences(
+  organizationId: string,
+  accountId: string,
+  projectId: string | null,
+  financialAccountId: string | null
+) {
+  const account = await prisma.account.findUnique({ where: { id: accountId } });
+  if (!account || account.organizationId !== organizationId) {
+    throw new Error("계정과목을 찾을 수 없습니다.");
+  }
+  if (projectId) {
+    const project = await prisma.project.findUnique({ where: { id: projectId } });
+    if (!project || project.organizationId !== organizationId) {
+      throw new Error("사업을 찾을 수 없습니다.");
+    }
+  }
+  if (financialAccountId) {
+    const financialAccount = await prisma.financialAccount.findUnique({ where: { id: financialAccountId } });
+    if (!financialAccount || financialAccount.organizationId !== organizationId) {
+      throw new Error("통장/카드를 찾을 수 없습니다.");
+    }
+  }
+}
+
 export async function createLedgerEntry(type: EntryType, formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  const organizationId = user.organizationId as string;
 
   const dateRaw = String(formData.get("date") ?? "").trim();
   const accountId = String(formData.get("accountId") ?? "").trim();
@@ -138,18 +168,22 @@ export async function createLedgerEntry(type: EntryType, formData: FormData) {
 
   const date = new Date(dateRaw);
   const projectId = emptyToNull(formData.get("projectId"));
+  const financialAccountId = emptyToNull(formData.get("financialAccountId"));
   const files = collectFiles(formData);
 
-  const voucherNo = await generateVoucherNo(type, date);
+  await assertOwnReferences(organizationId, accountId, projectId, financialAccountId);
+
+  const voucherNo = await generateVoucherNo(organizationId, type, date);
 
   const entry = await prisma.ledgerEntry.create({
     data: {
+      organizationId,
       voucherNo,
       type,
       date,
       accountId,
       projectId,
-      financialAccountId: emptyToNull(formData.get("financialAccountId")),
+      financialAccountId,
       amount,
       counterparty: emptyToNull(formData.get("counterparty")),
       description,
@@ -170,8 +204,18 @@ export async function createLedgerEntry(type: EntryType, formData: FormData) {
   redirect(`/vouchers/${entry.id}`);
 }
 
+async function requireOwnLedgerEntry(id: string, organizationId: string | null) {
+  const entry = await prisma.ledgerEntry.findUnique({ where: { id } });
+  if (!entry || entry.organizationId !== organizationId) {
+    throw new Error("원장 항목을 찾을 수 없습니다.");
+  }
+  return entry;
+}
+
 export async function updateLedgerEntry(id: string, formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  const organizationId = user.organizationId as string;
+  await requireOwnLedgerEntry(id, organizationId);
 
   const dateRaw = String(formData.get("date") ?? "").trim();
   const accountId = String(formData.get("accountId") ?? "").trim();
@@ -185,15 +229,19 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
   const amount = Number(amountRaw);
   if (!amount || amount <= 0) throw new Error("금액은 0보다 커야 합니다.");
 
+  const projectId = emptyToNull(formData.get("projectId"));
+  const financialAccountId = emptyToNull(formData.get("financialAccountId"));
   const files = collectFiles(formData);
+
+  await assertOwnReferences(organizationId, accountId, projectId, financialAccountId);
 
   await prisma.ledgerEntry.update({
     where: { id },
     data: {
       date: new Date(dateRaw),
       accountId,
-      projectId: emptyToNull(formData.get("projectId")),
-      financialAccountId: emptyToNull(formData.get("financialAccountId")),
+      projectId,
+      financialAccountId,
       amount,
       counterparty: emptyToNull(formData.get("counterparty")),
       description,
@@ -216,7 +264,8 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
 }
 
 export async function deleteLedgerEntry(id: string) {
-  await requireUser();
+  const user = await requireUser();
+  await requireOwnLedgerEntry(id, user.organizationId);
 
   const attachments = await prisma.attachment.findMany({ where: { ledgerEntryId: id } });
   await Promise.all(attachments.map((a) => deleteAttachmentFile(a.storedPath)));
@@ -227,10 +276,10 @@ export async function deleteLedgerEntry(id: string) {
 }
 
 export async function deleteAttachment(id: string) {
-  await requireUser();
+  const user = await requireUser();
 
-  const attachment = await prisma.attachment.findUnique({ where: { id } });
-  if (!attachment) return;
+  const attachment = await prisma.attachment.findUnique({ where: { id }, include: { ledgerEntry: true } });
+  if (!attachment || attachment.ledgerEntry.organizationId !== user.organizationId) return;
 
   await deleteAttachmentFile(attachment.storedPath);
   await prisma.attachment.delete({ where: { id } });

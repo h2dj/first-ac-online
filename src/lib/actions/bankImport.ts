@@ -16,22 +16,25 @@ function emptyToNull(value: FormDataEntryValue | null): string | null {
 }
 
 export async function listPendingImports() {
-  await requireUser();
+  const user = await requireUser();
 
   return prisma.importedTransaction.findMany({
-    where: { status: "PENDING" },
+    where: { organizationId: user.organizationId ?? "", status: "PENDING" },
     include: { financialAccount: true },
     orderBy: [{ transactionDate: "desc" }, { transactionTime: "desc" }],
   });
 }
 
 export async function pendingImportCount() {
-  await requireUser();
-  return prisma.importedTransaction.count({ where: { status: "PENDING" } });
+  const user = await requireUser();
+  return prisma.importedTransaction.count({
+    where: { organizationId: user.organizationId ?? "", status: "PENDING" },
+  });
 }
 
 export async function uploadBankStatement(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  const organizationId = user.organizationId as string;
 
   const file = formData.get("file");
   const bankType = (String(formData.get("bankType") ?? "NH") as BankType);
@@ -48,7 +51,7 @@ export async function uploadBankStatement(formData: FormData) {
   }
 
   // 파일에 찍힌 계좌번호로 등록된 통장을 찾아 자동으로 연결합니다 (없으면 null).
-  const matchedAccount = await findFinancialAccountByNumber(statement.accountNumber);
+  const matchedAccount = await findFinancialAccountByNumber(organizationId, statement.accountNumber);
 
   let created = 0;
   let skipped = 0;
@@ -57,6 +60,7 @@ export async function uploadBankStatement(formData: FormData) {
     try {
       await prisma.importedTransaction.create({
         data: {
+          organizationId,
           bankName: statement.bankName,
           accountNumber: statement.accountNumber,
           financialAccountId: matchedAccount?.id ?? null,
@@ -90,17 +94,35 @@ export async function uploadBankStatement(formData: FormData) {
 
 /** 대기 중인 가져온 거래에 계정과목을 지정해 원장에 확정합니다. */
 export async function confirmImportedTransaction(id: string, formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  const organizationId = user.organizationId as string;
 
   const imported = await prisma.importedTransaction.findUnique({ where: { id } });
-  if (!imported) throw new Error("가져온 거래를 찾을 수 없습니다.");
+  if (!imported || imported.organizationId !== organizationId) {
+    throw new Error("가져온 거래를 찾을 수 없습니다.");
+  }
   if (imported.status === "CONFIRMED") throw new Error("이미 확정된 거래입니다.");
 
   const accountId = String(formData.get("accountId") ?? "").trim();
   if (!accountId) throw new Error("계정과목을 선택하세요.");
 
+  const account = await prisma.account.findUnique({ where: { id: accountId } });
+  if (!account || account.organizationId !== organizationId) throw new Error("계정과목을 찾을 수 없습니다.");
+
   const projectId = emptyToNull(formData.get("projectId"));
+  if (projectId) {
+    const project = await prisma.project.findUnique({ where: { id: projectId } });
+    if (!project || project.organizationId !== organizationId) throw new Error("사업을 찾을 수 없습니다.");
+  }
+
   const financialAccountId = emptyToNull(formData.get("financialAccountId")) ?? imported.financialAccountId;
+  if (financialAccountId) {
+    const financialAccount = await prisma.financialAccount.findUnique({ where: { id: financialAccountId } });
+    if (!financialAccount || financialAccount.organizationId !== organizationId) {
+      throw new Error("통장/카드를 찾을 수 없습니다.");
+    }
+  }
+
   const description =
     emptyToNull(formData.get("description")) ??
     imported.memo ??
@@ -110,10 +132,11 @@ export async function confirmImportedTransaction(id: string, formData: FormData)
   const paymentMethod = (String(formData.get("paymentMethod") ?? "TRANSFER") as PaymentMethod);
 
   const type = imported.type as EntryType;
-  const voucherNo = await generateVoucherNo(type, imported.transactionDate);
+  const voucherNo = await generateVoucherNo(organizationId, type, imported.transactionDate);
 
   const entry = await prisma.ledgerEntry.create({
     data: {
+      organizationId,
       voucherNo,
       type,
       date: imported.transactionDate,
@@ -141,10 +164,10 @@ export async function confirmImportedTransaction(id: string, formData: FormData)
 
 /** 대기 중인 가져온 거래를 원장에 기록하지 않고 삭제합니다 (중복/무관한 거래 등). */
 export async function deleteImportedTransaction(id: string) {
-  await requireUser();
+  const user = await requireUser();
 
   const imported = await prisma.importedTransaction.findUnique({ where: { id } });
-  if (!imported) return;
+  if (!imported || imported.organizationId !== user.organizationId) return;
   if (imported.status === "CONFIRMED") {
     throw new Error("이미 확정된 거래는 여기서 삭제할 수 없습니다. 원장에서 삭제하세요.");
   }
