@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { updateAccount } from "@/lib/actions/accounts";
+import { requireAdmin } from "@/lib/auth/session";
 import AccountForm from "@/components/AccountForm";
 import { Card, PageHeader } from "@/components/ui";
 
 export default async function EditAccountPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdmin();
   const { id } = await params;
   const account = await prisma.account.findUnique({ where: { id } });
   if (!account) notFound();
