@@ -1,8 +1,10 @@
 import { getOrganization, updateOrganization } from "@/lib/actions/organization";
+import { requireAdmin } from "@/lib/auth/session";
 import { Card, PageHeader, PrimaryButton } from "@/components/ui";
 import { toDateInputValue } from "@/lib/utils";
 
 export default async function OrganizationSettingsPage() {
+  await requireAdmin();
   const org = await getOrganization();
 
   return (

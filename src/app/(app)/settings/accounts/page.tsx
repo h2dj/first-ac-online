@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { listAccounts, deleteAccount } from "@/lib/actions/accounts";
+import { requireAdmin } from "@/lib/auth/session";
 import { Card, EmptyState, PageHeader, PrimaryButton } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
 
 export default async function AccountsSettingsPage() {
+  await requireAdmin();
   const accounts = await listAccounts();
   const incomeAccounts = accounts.filter((a) => a.type === "INCOME");
   const expenseAccounts = accounts.filter((a) => a.type === "EXPENSE");
