@@ -33,3 +33,6 @@ next-env.d.ts
 
 # uploaded attachments (증빙 파일)
 /storage/uploads
+
+# Claude Code local settings (개인별 권한 설정, 커밋 대상 아님)
+.claude/settings.local.json
