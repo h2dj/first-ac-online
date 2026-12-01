@@ -12,26 +12,40 @@ function emptyToNull(value: FormDataEntryValue | null): string | null {
 }
 
 export async function listFinancialAccounts() {
-  await requireUser();
+  const user = await requireUser();
 
   return prisma.financialAccount.findMany({
+    where: { organizationId: user.organizationId ?? "" },
     orderBy: [{ type: "asc" }, { name: "asc" }],
   });
 }
 
 export async function getFinancialAccount(id: string) {
-  await requireUser();
-  return prisma.financialAccount.findUnique({ where: { id } });
+  const user = await requireUser();
+  const account = await prisma.financialAccount.findUnique({ where: { id } });
+  if (!account || account.organizationId !== user.organizationId) return null;
+  return account;
 }
 
-/** 계좌번호로 등록된 통장을 찾습니다 (은행 거래내역 가져오기에서 자동 매칭용). */
-export async function findFinancialAccountByNumber(accountNumber: string | null) {
+/** 계좌번호로 등록된 통장을 찾습니다 (은행 거래내역 가져오기에서 자동 매칭용). 같은 단체 안에서만 매칭합니다. */
+export async function findFinancialAccountByNumber(organizationId: string, accountNumber: string | null) {
   if (!accountNumber) return null;
-  return prisma.financialAccount.findUnique({ where: { accountNumber } });
+  return prisma.financialAccount.findUnique({
+    where: { organizationId_accountNumber: { organizationId, accountNumber } },
+  });
+}
+
+async function requireOwnFinancialAccount(id: string, organizationId: string | null) {
+  const account = await prisma.financialAccount.findUnique({ where: { id } });
+  if (!account || account.organizationId !== organizationId) {
+    throw new Error("통장/카드를 찾을 수 없습니다.");
+  }
+  return account;
 }
 
 export async function createFinancialAccount(formData: FormData) {
-  await requireAdmin();
+  const admin = await requireAdmin();
+  const organizationId = admin.organizationId as string;
 
   const type = (String(formData.get("type") ?? "BANK") as FinancialAccountType);
   const name = String(formData.get("name") ?? "").trim();
@@ -39,12 +53,15 @@ export async function createFinancialAccount(formData: FormData) {
 
   const accountNumber = emptyToNull(formData.get("accountNumber"));
   if (type === "BANK" && accountNumber) {
-    const existing = await prisma.financialAccount.findUnique({ where: { accountNumber } });
+    const existing = await prisma.financialAccount.findUnique({
+      where: { organizationId_accountNumber: { organizationId, accountNumber } },
+    });
     if (existing) throw new Error("이미 등록된 계좌번호입니다.");
   }
 
   await prisma.financialAccount.create({
     data: {
+      organizationId,
       type,
       name,
       bankName: type === "BANK" ? emptyToNull(formData.get("bankName")) : null,
@@ -60,7 +77,9 @@ export async function createFinancialAccount(formData: FormData) {
 }
 
 export async function updateFinancialAccount(id: string, formData: FormData) {
-  await requireAdmin();
+  const admin = await requireAdmin();
+  const organizationId = admin.organizationId as string;
+  await requireOwnFinancialAccount(id, organizationId);
 
   const type = (String(formData.get("type") ?? "BANK") as FinancialAccountType);
   const name = String(formData.get("name") ?? "").trim();
@@ -68,7 +87,9 @@ export async function updateFinancialAccount(id: string, formData: FormData) {
 
   const accountNumber = emptyToNull(formData.get("accountNumber"));
   if (type === "BANK" && accountNumber) {
-    const existing = await prisma.financialAccount.findUnique({ where: { accountNumber } });
+    const existing = await prisma.financialAccount.findUnique({
+      where: { organizationId_accountNumber: { organizationId, accountNumber } },
+    });
     if (existing && existing.id !== id) throw new Error("이미 등록된 계좌번호입니다.");
   }
 
@@ -93,7 +114,8 @@ export async function updateFinancialAccount(id: string, formData: FormData) {
 }
 
 export async function deleteFinancialAccount(id: string) {
-  await requireAdmin();
+  const admin = await requireAdmin();
+  await requireOwnFinancialAccount(id, admin.organizationId);
 
   const [entryCount, importCount] = await Promise.all([
     prisma.ledgerEntry.count({ where: { financialAccountId: id } }),

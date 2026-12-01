@@ -33,7 +33,7 @@ export async function destroySession() {
   store.delete(SESSION_COOKIE);
 }
 
-/** 현재 요청의 세션 쿠키로 로그인 사용자를 조회합니다. 없거나 만료되었으면 null. */
+/** 현재 요청의 세션 쿠키로 로그인 사용자를 조회합니다. 없거나 만료되었거나, 소속 단체가 정지된 경우 null. */
 export async function getCurrentUser() {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
@@ -41,10 +41,13 @@ export async function getCurrentUser() {
 
   const session = await prisma.session.findUnique({
     where: { id: token },
-    include: { user: true },
+    include: { user: { include: { organization: true } } },
   });
 
   if (!session || session.expiresAt < new Date() || !session.user.isActive) {
+    return null;
+  }
+  if (session.user.organization && !session.user.organization.isActive) {
     return null;
   }
 
@@ -58,9 +61,16 @@ export async function requireUser() {
   return user;
 }
 
-/** 관리자 전용 페이지에서 호출합니다. 관리자가 아니면 대시보드로 리다이렉트합니다. */
+/** 단체 관리자 전용 페이지에서 호출합니다. 단체 관리자가 아니면 리다이렉트합니다. */
 export async function requireAdmin() {
   const user = await requireUser();
-  if (user.role !== "ADMIN") redirect("/");
+  if (user.role !== "ADMIN") redirect(user.role === "SYSTEM_ADMIN" ? "/system" : "/");
+  return user;
+}
+
+/** 시스템 관리자 전용 페이지에서 호출합니다. 시스템 관리자가 아니면 대시보드로 리다이렉트합니다. */
+export async function requireSystemAdmin() {
+  const user = await requireUser();
+  if (user.role !== "SYSTEM_ADMIN") redirect("/");
   return user;
 }

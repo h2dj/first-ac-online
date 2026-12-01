@@ -4,27 +4,22 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireUser } from "@/lib/auth/session";
 
-/** 단체 정보는 단일 레코드로 관리합니다. 없으면 기본값으로 생성합니다. */
+/** 현재 로그인한 사용자가 속한 단체의 정보를 가져옵니다. */
 export async function getOrganization() {
-  await requireUser();
+  const user = await requireUser();
 
-  let org = await prisma.organization.findFirst();
-  if (!org) {
-    org = await prisma.organization.create({ data: {} });
-  }
+  const org = await prisma.organization.findUnique({ where: { id: user.organizationId ?? "" } });
+  if (!org) throw new Error("단체 정보를 찾을 수 없습니다.");
   return org;
 }
 
 export async function updateOrganization(formData: FormData) {
-  await requireAdmin();
-
-  const org = await prisma.organization.findFirst();
-  if (!org) throw new Error("단체 정보를 찾을 수 없습니다.");
+  const admin = await requireAdmin();
 
   const foundedOnRaw = String(formData.get("foundedOn") ?? "").trim();
 
   await prisma.organization.update({
-    where: { id: org.id },
+    where: { id: admin.organizationId ?? "" },
     data: {
       name: String(formData.get("name") ?? "").trim() || "우리 공익단체",
       ceoTitle: emptyToNull(formData.get("ceoTitle")),

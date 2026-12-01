@@ -10,10 +10,10 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-/// 단체 정보 (설정에서 단일 레코드로 관리)
+/// 단체(조직). 하나의 시스템에 여러 단체가 각자의 데이터를 격리된 채로 사용합니다.
 model Organization {
-  id                    Int      @id @default(autoincrement())
-  name                  String   @default("우리 공익단체")
+  id                    String                @id @default(cuid())
+  name                  String                @default("우리 공익단체")
   ceoTitle              String? // 대표자 직함 (예: 이사장, 대표)
   representative        String? // 대표자 성명
   registrationNumber    String? // 고유번호 / 사업자등록번호
@@ -24,52 +24,69 @@ model Organization {
   bankName              String?
   bankAccount           String?
   bankAccountHolder     String?
-  fiscalYearStartMonth  Int      @default(1) // 회계연도 시작 월
-  fiscalYearStartDay    Int      @default(1) // 회계연도 시작 일
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  fiscalYearStartMonth  Int                   @default(1) // 회계연도 시작 월
+  fiscalYearStartDay    Int                   @default(1) // 회계연도 시작 일
+  isActive              Boolean               @default(true) // 시스템 관리자가 정지시키면 false
+  users                 User[]
+  accounts              Account[]
+  projects              Project[]
+  financialAccounts     FinancialAccount[]
+  entries               LedgerEntry[]
+  importedTransactions  ImportedTransaction[]
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
 }
 
-/// 계정과목
+/// 계정과목 (단체별로 독립적인 목록)
 model Account {
-  id          String        @id @default(cuid())
-  code        String        @unique // 계정코드 (예: 411)
-  name        String // 계정명 (예: 후원금)
-  type        String // "INCOME" | "EXPENSE"
-  description String?
-  isActive    Boolean       @default(true)
-  sortOrder   Int           @default(0)
-  entries     LedgerEntry[]
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id             String        @id @default(cuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  code           String // 계정코드 (예: 411). 단체 안에서만 고유합니다.
+  name           String // 계정명 (예: 후원금)
+  type           String // "INCOME" | "EXPENSE"
+  description    String?
+  isActive       Boolean       @default(true)
+  sortOrder      Int           @default(0)
+  entries        LedgerEntry[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
-  @@index([type, sortOrder])
+  @@unique([organizationId, code])
+  @@index([organizationId, type, sortOrder])
 }
 
-/// 사업/프로젝트
+/// 사업/프로젝트 (단체별로 독립적인 목록)
 model Project {
-  id          String        @id @default(cuid())
-  code        String?       @unique
-  name        String
-  description String?
-  managerName String? // 담당자
-  startDate   DateTime?
-  endDate     DateTime?
-  budget      Int? // 예산 (원)
-  status      String        @default("ACTIVE") // "PLANNED" | "ACTIVE" | "CLOSED"
-  entries     LedgerEntry[]
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id             String        @id @default(cuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  code           String? // 단체 안에서만 고유합니다.
+  name           String
+  description    String?
+  managerName    String? // 담당자
+  startDate      DateTime?
+  endDate        DateTime?
+  budget         Int? // 예산 (원)
+  status         String        @default("ACTIVE") // "PLANNED" | "ACTIVE" | "CLOSED"
+  entries        LedgerEntry[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
 }
 
 /// 단체 명의의 통장(계좌) 또는 카드. 원장/결의서와 연동해 어느 계좌·카드로
-/// 거래했는지 추적할 수 있습니다.
+/// 거래했는지 추적할 수 있습니다. (단체별로 독립적인 목록)
 model FinancialAccount {
   id                   String                @id @default(cuid())
+  organizationId       String
+  organization         Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   type                 String // "BANK" | "CARD"
   name                 String // 별칭 (예: "운영비 통장", "법인카드")
   bankName             String? // 은행명 (BANK)
-  accountNumber        String?               @unique // 계좌번호 (BANK)
+  accountNumber        String? // 계좌번호 (BANK). 단체 안에서만 고유합니다.
   cardCompany          String? // 카드사 (CARD)
   cardNumberMasked     String? // 카드번호 뒷자리 일부만 (CARD). 전체 번호는 저장하지 않습니다.
   isActive             Boolean               @default(true)
@@ -79,35 +96,39 @@ model FinancialAccount {
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
 
-  @@index([type])
+  @@unique([organizationId, accountNumber])
+  @@index([organizationId, type])
 }
 
-/// 원장 항목 (수입/지출 결의 내역)
+/// 원장 항목 (수입/지출 결의 내역, 단체별로 격리)
 model LedgerEntry {
-  id                 String            @id @default(cuid())
-  voucherNo          String            @unique // 결의서 번호 (예: EXP-2026-0001)
+  id                 String               @id @default(cuid())
+  organizationId     String
+  organization       Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  voucherNo          String // 결의서 번호 (예: EXP-2026-0001). 단체 안에서만 고유합니다.
   type               String // "INCOME" | "EXPENSE"
   date               DateTime
   accountId          String
-  account            Account           @relation(fields: [accountId], references: [id])
+  account            Account              @relation(fields: [accountId], references: [id])
   projectId          String?
-  project            Project?          @relation(fields: [projectId], references: [id])
+  project            Project?             @relation(fields: [projectId], references: [id])
   financialAccountId String? // 거래에 사용한 통장/카드
-  financialAccount   FinancialAccount? @relation(fields: [financialAccountId], references: [id])
+  financialAccount   FinancialAccount?    @relation(fields: [financialAccountId], references: [id])
   amount             Int // 금액 (원)
   counterparty       String? // 거래처 / 지급처 / 납부자
   description        String // 적요
-  paymentMethod      String            @default("TRANSFER") // "CASH" | "TRANSFER" | "CARD" | "OTHER"
+  paymentMethod      String               @default("TRANSFER") // "CASH" | "TRANSFER" | "CARD" | "OTHER"
   drafterName        String? // 결의자(작성자)
   approverName       String? // 승인자
   attachmentNote     String? // 증빙 첨부 메모
   memo               String?
   attachments        Attachment[]
   importedFrom       ImportedTransaction?
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
 
-  @@index([type, date])
+  @@unique([organizationId, voucherNo])
+  @@index([organizationId, type, date])
   @@index([projectId])
   @@index([accountId])
   @@index([financialAccountId])
@@ -127,17 +148,21 @@ model Attachment {
   @@index([ledgerEntryId])
 }
 
-/// 로그인 사용자 (단체 실무자)
+/// 로그인 사용자. SYSTEM_ADMIN은 특정 단체에 속하지 않으므로 organizationId가 null입니다.
 model User {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  passwordHash String
-  name         String
-  role         String    @default("STAFF") // "ADMIN" | "STAFF"
-  isActive     Boolean   @default(true)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  sessions     Session[]
+  id             String        @id @default(cuid())
+  organizationId String? // SYSTEM_ADMIN은 null, ADMIN/STAFF는 필수
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String        @unique
+  passwordHash   String
+  name           String
+  role           String        @default("STAFF") // "SYSTEM_ADMIN" | "ADMIN" | "STAFF"
+  isActive       Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  sessions       Session[]
+
+  @@index([organizationId])
 }
 
 /// 로그인 세션
@@ -152,9 +177,11 @@ model Session {
 }
 
 /// 은행 거래내역 엑셀에서 가져온 거래 1건. 계정과목을 지정하기 전까지는
-/// PENDING 상태로 대기하며, 확정되면 LedgerEntry가 생성되어 연결됩니다.
+/// PENDING 상태로 대기하며, 확정되면 LedgerEntry가 생성되어 연결됩니다. (단체별로 격리)
 model ImportedTransaction {
   id                 String            @id @default(cuid())
+  organizationId     String
+  organization       Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   bankName           String // 예: "NH농협은행"
   accountNumber      String? // 조회한 계좌번호 (파일 상단에서 추출)
   financialAccountId String? // 계좌번호로 자동 매칭된 등록 통장 (없으면 null)
@@ -176,8 +203,8 @@ model ImportedTransaction {
   updatedAt          DateTime          @updatedAt
 
   // 같은 파일을 다시 업로드하거나 조회기간이 겹쳐도 같은 거래를 중복으로
-  // 가져오지 않도록, 날짜+시간+거래 후 잔액 조합을 고유 키로 둡니다.
-  @@unique([transactionDate, transactionTime, balanceAfter])
-  @@index([status])
+  // 가져오지 않도록, 단체+날짜+시간+거래 후 잔액 조합을 고유 키로 둡니다.
+  @@unique([organizationId, transactionDate, transactionTime, balanceAfter])
+  @@index([organizationId, status])
   @@index([financialAccountId])
 }

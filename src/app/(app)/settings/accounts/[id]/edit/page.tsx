@@ -6,10 +6,10 @@ import AccountForm from "@/components/AccountForm";
 import { Card, PageHeader } from "@/components/ui";
 
 export default async function EditAccountPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const { id } = await params;
   const account = await prisma.account.findUnique({ where: { id } });
-  if (!account) notFound();
+  if (!account || account.organizationId !== admin.organizationId) notFound();
 
   const updateThisAccount = updateAccount.bind(null, id);
 
