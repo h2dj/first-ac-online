@@ -1,20 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession, destroySession, requireAdmin, requireUser } from "@/lib/auth/session";
-import { isRateLimited, recordFailedAttempt, resetAttempts } from "@/lib/auth/rateLimit";
+import { getClientIp, isRateLimited, recordFailedAttempt, resetAttempts } from "@/lib/auth/rateLimit";
 import { revalidatePath } from "next/cache";
 import { UserRole } from "@/types";
-
-async function clientIp(): Promise<string> {
-  const hdrs = await headers();
-  const forwardedFor = hdrs.get("x-forwarded-for");
-  if (forwardedFor) return forwardedFor.split(",")[0].trim();
-  return hdrs.get("x-real-ip") ?? "unknown";
-}
 
 export async function login(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -24,7 +16,7 @@ export async function login(formData: FormData) {
     redirect("/login?error=1");
   }
 
-  const ipKey = `ip:${await clientIp()}`;
+  const ipKey = `ip:${await getClientIp()}`;
   const emailKey = `email:${email}`;
 
   if (isRateLimited(ipKey) || isRateLimited(emailKey)) {

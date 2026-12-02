@@ -1,11 +1,20 @@
 import "server-only";
 
+import { headers } from "next/headers";
+
 /**
  * 아주 단순한 인메모리 슬라이딩 윈도우 rate limiter입니다.
  * 프로세스 하나짜리 소규모 배포를 전제로 하며, 서버가 재시작되거나
  * 인스턴스를 여러 개로 수평 확장하면 카운트가 공유되지 않습니다.
  * (여러 인스턴스로 확장할 경우 Redis 등 외부 저장소로 교체하세요.)
  */
+
+export async function getClientIp(): Promise<string> {
+  const hdrs = await headers();
+  const forwardedFor = hdrs.get("x-forwarded-for");
+  if (forwardedFor) return forwardedFor.split(",")[0].trim();
+  return hdrs.get("x-real-ip") ?? "unknown";
+}
 
 type Attempt = { count: number; firstAttemptAt: number };
 
