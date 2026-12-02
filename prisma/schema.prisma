@@ -208,3 +208,23 @@ model ImportedTransaction {
   @@index([organizationId, status])
   @@index([financialAccountId])
 }
+
+/// 신규 단체의 이용 신청. 시스템 관리자가 승인하면 Organization과 그 초기 관리자
+/// 계정이 함께 생성됩니다.
+model OrganizationApplication {
+  id                 String    @id @default(cuid())
+  organizationName   String // 단체명
+  contactName        String // 담당자명
+  contactPhone       String // 담당자 연락처
+  loginEmail         String // 승인되면 관리자 계정 이메일로 사용
+  passwordHash       String // 신청 시 설정한 비밀번호 (해시로만 저장)
+  hasLegacyExperience Boolean  @default(false) // 처음엑셀회계 이용 경험 여부
+  status             String    @default("PENDING") // "PENDING" | "APPROVED" | "REJECTED"
+  rejectionReason    String?
+  createdOrganizationId String? // 승인 시 생성된 Organization.id
+  reviewedAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([status])
+}

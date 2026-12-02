@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { login } from "@/lib/actions/auth";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -57,6 +58,13 @@ export default async function LoginPage({
             로그인
           </button>
         </form>
+
+        <p className="mt-6 text-center text-sm text-brand-500">
+          아직 계정이 없으신가요?{" "}
+          <Link href="/apply" className="font-medium text-brand-600 hover:underline">
+            이용 신청
+          </Link>
+        </p>
       </div>
     </main>
   );
