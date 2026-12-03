@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireSystemAdmin } from "@/lib/auth/session";
 import { hashPassword } from "@/lib/auth/password";
 import { DEFAULT_ACCOUNTS } from "@/lib/defaultAccounts";
+import { deleteAttachmentFile } from "@/lib/storage";
 
 export async function listOrganizations() {
   await requireSystemAdmin();
@@ -66,6 +67,36 @@ export async function toggleOrganizationActive(id: string) {
 
   await prisma.organization.update({ where: { id }, data: { isActive: !org.isActive } });
   revalidatePath("/system");
+}
+
+/**
+ * 단체의 원장(결의서)·첨부파일·가져온 은행거래 내역을 전부 삭제합니다.
+ * 계정과목/사업/통장·카드 설정과 사용자 계정은 그대로 둡니다 (처음부터 다시 기록하기 위한 초기화).
+ * 되돌릴 수 없으므로 단체명을 정확히 입력해야만 실행됩니다.
+ */
+export async function resetOrganizationAccounting(id: string, formData: FormData) {
+  await requireSystemAdmin();
+
+  const org = await prisma.organization.findUnique({ where: { id } });
+  if (!org) throw new Error("단체를 찾을 수 없습니다.");
+
+  const confirmName = String(formData.get("confirmName") ?? "").trim();
+  if (confirmName !== org.name) {
+    throw new Error("입력한 단체명이 일치하지 않습니다.");
+  }
+
+  const attachments = await prisma.attachment.findMany({
+    where: { ledgerEntry: { organizationId: id } },
+  });
+  await Promise.all(attachments.map((a) => deleteAttachmentFile(a.storedPath)));
+
+  await prisma.$transaction([
+    prisma.importedTransaction.deleteMany({ where: { organizationId: id } }),
+    prisma.ledgerEntry.deleteMany({ where: { organizationId: id } }),
+  ]);
+
+  revalidatePath("/system");
+  redirect("/system?reset=1");
 }
 
 /** 데이터가 없는(실수로 만든) 단체만 완전히 삭제할 수 있습니다. 실제로 쓰인 단체는 정지를 사용하세요. */
