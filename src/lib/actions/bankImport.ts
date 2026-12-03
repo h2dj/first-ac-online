@@ -175,3 +175,15 @@ export async function deleteImportedTransaction(id: string) {
   await prisma.importedTransaction.delete({ where: { id } });
   revalidatePath("/ledger/import");
 }
+
+/** 계정과목 대기 중인 가져온 거래를 전부 버립니다 (원장에 이미 확정된 거래는 영향 없음). */
+export async function discardAllPendingImports() {
+  const user = await requireUser();
+  const organizationId = user.organizationId as string;
+
+  await prisma.importedTransaction.deleteMany({
+    where: { organizationId, status: "PENDING" },
+  });
+
+  revalidatePath("/ledger/import");
+}

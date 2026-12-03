@@ -4,6 +4,7 @@ import {
   uploadBankStatement,
   confirmImportedTransaction,
   deleteImportedTransaction,
+  discardAllPendingImports,
 } from "@/lib/actions/bankImport";
 import { listAccounts } from "@/lib/actions/accounts";
 import { listProjects } from "@/lib/actions/projects";
@@ -79,9 +80,18 @@ export default async function BankImportPage({
       </Card>
 
       <Card>
-        <h2 className="mb-3 text-sm font-semibold text-brand-900">
-          계정과목 대기 중 ({pending.length}건)
-        </h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-brand-900">
+            계정과목 대기 중 ({pending.length}건)
+          </h2>
+          {pending.length > 0 && (
+            <DeleteButton
+              action={discardAllPendingImports}
+              confirmMessage={`대기 중인 거래 ${pending.length}건을 전부 버리시겠습니까? 원장에는 기록되지 않으며, 되돌릴 수 없습니다.`}
+              label="대기 중인 거래 전체 버리기"
+            />
+          )}
+        </div>
         {pending.length === 0 ? (
           <EmptyState message="대기 중인 거래가 없습니다. 거래내역 파일을 업로드해 보세요." />
         ) : (
