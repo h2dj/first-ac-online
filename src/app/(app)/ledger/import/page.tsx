@@ -5,6 +5,8 @@ import {
   confirmImportedTransaction,
   deleteImportedTransaction,
   discardAllPendingImports,
+  bulkConfirmFilteredImports,
+  type PendingImportSort,
 } from "@/lib/actions/bankImport";
 import { listAccounts } from "@/lib/actions/accounts";
 import { listProjects } from "@/lib/actions/projects";
@@ -14,7 +16,61 @@ import DeleteButton from "@/components/DeleteButton";
 import { financialAccountLabel, formatDate, formatWon, PAYMENT_METHOD_LABEL } from "@/lib/utils";
 import { PAYMENT_METHODS } from "@/types";
 
-type SearchParams = { imported?: string; skipped?: string; matched?: string };
+type SearchParams = {
+  imported?: string;
+  skipped?: string;
+  matched?: string;
+  bulkConfirmed?: string;
+  bulkSkipped?: string;
+  counterparty?: string;
+  memo?: string;
+  amountMin?: string;
+  amountMax?: string;
+  sort?: string;
+  dir?: string;
+};
+
+const SORT_FIELDS: { field: PendingImportSort; label: string; align?: "right" }[] = [
+  { field: "date", label: "날짜" },
+  { field: "type", label: "구분" },
+  { field: "amount", label: "금액", align: "right" },
+  { field: "counterparty", label: "거래처" },
+  { field: "memo", label: "메모" },
+];
+
+function SortLink({
+  field,
+  label,
+  align,
+  currentSort,
+  currentDir,
+  filterParams,
+}: {
+  field: PendingImportSort;
+  label: string;
+  align?: "right";
+  currentSort: PendingImportSort;
+  currentDir: "asc" | "desc";
+  filterParams: URLSearchParams;
+}) {
+  const isActive = currentSort === field;
+  const nextDir = isActive && currentDir === "asc" ? "desc" : "asc";
+  const params = new URLSearchParams(filterParams);
+  params.set("sort", field);
+  params.set("dir", nextDir);
+
+  return (
+    <th className={`py-2 pr-3 ${align === "right" ? "text-right" : ""}`}>
+      <Link
+        href={`/ledger/import?${params.toString()}`}
+        className={`inline-flex items-center gap-0.5 hover:text-brand-700 ${isActive ? "text-brand-700" : ""}`}
+      >
+        {label}
+        {isActive && <span className="text-[10px]">{currentDir === "asc" ? "▲" : "▼"}</span>}
+      </Link>
+    </th>
+  );
+}
 
 export default async function BankImportPage({
   searchParams,
@@ -22,8 +78,21 @@ export default async function BankImportPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await searchParams;
+
+  const sort = (SORT_FIELDS.some((s) => s.field === sp.sort) ? sp.sort : "date") as PendingImportSort;
+  const dir = sp.dir === "asc" ? "asc" : "desc";
+  const amountMin = sp.amountMin ? Number(sp.amountMin) : undefined;
+  const amountMax = sp.amountMax ? Number(sp.amountMax) : undefined;
+
   const [pending, accounts, projects, financialAccounts] = await Promise.all([
-    listPendingImports(),
+    listPendingImports({
+      counterparty: sp.counterparty || undefined,
+      memo: sp.memo || undefined,
+      amountMin,
+      amountMax,
+      sort,
+      dir,
+    }),
     listAccounts(),
     listProjects(),
     listFinancialAccounts(),
@@ -31,6 +100,18 @@ export default async function BankImportPage({
 
   const activeAccounts = accounts.filter((a) => a.isActive);
   const activeFinancialAccounts = financialAccounts.filter((fa) => fa.isActive);
+  const incomeAccounts = activeAccounts.filter((a) => a.type === "INCOME");
+  const expenseAccounts = activeAccounts.filter((a) => a.type === "EXPENSE");
+
+  const isFiltered = Boolean(sp.counterparty || sp.memo || sp.amountMin || sp.amountMax);
+
+  // 정렬 상태를 유지한 채로 필터만 바뀔 수 있도록, 정렬 조건은 필터 폼에 숨은 값으로 함께 보냅니다.
+  // 반대로 정렬 링크는 현재 필터 조건을 그대로 유지한 채 정렬만 바꿉니다.
+  const filterParams = new URLSearchParams();
+  if (sp.counterparty) filterParams.set("counterparty", sp.counterparty);
+  if (sp.memo) filterParams.set("memo", sp.memo);
+  if (sp.amountMin) filterParams.set("amountMin", sp.amountMin);
+  if (sp.amountMax) filterParams.set("amountMax", sp.amountMax);
 
   return (
     <div>
@@ -53,6 +134,16 @@ export default async function BankImportPage({
               에서 먼저 등록해 두면 다음부터 자동으로 연결됩니다.
             </span>
           )}
+        </div>
+      )}
+
+      {sp.bulkConfirmed !== undefined && (
+        <div className="mb-6 rounded-md bg-brand-50 px-4 py-3 text-sm text-brand-700">
+          {sp.bulkConfirmed}건을 일괄 확정했습니다
+          {Number(sp.bulkSkipped) > 0
+            ? ` (선택한 계정과목과 수입/지출 구분이 달라 ${sp.bulkSkipped}건은 건너뜀)`
+            : ""}
+          .
         </div>
       )}
 
@@ -79,6 +170,134 @@ export default async function BankImportPage({
         </form>
       </Card>
 
+      <Card className="mb-6">
+        <h2 className="mb-3 text-sm font-semibold text-brand-900">대기 중인 거래 필터</h2>
+        <form method="GET" className="flex flex-wrap items-end gap-3">
+          <input type="hidden" name="sort" value={sort} />
+          <input type="hidden" name="dir" value={dir} />
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-brand-700">거래처</span>
+            <input
+              type="text"
+              name="counterparty"
+              defaultValue={sp.counterparty ?? ""}
+              placeholder="예: 홍길동"
+              className="input w-40 py-1.5 text-sm"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-brand-700">최소 금액</span>
+            <input
+              type="number"
+              name="amountMin"
+              defaultValue={sp.amountMin ?? ""}
+              className="input w-28 py-1.5 text-sm"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-brand-700">최대 금액</span>
+            <input
+              type="number"
+              name="amountMax"
+              defaultValue={sp.amountMax ?? ""}
+              className="input w-28 py-1.5 text-sm"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-brand-700">메모</span>
+            <input
+              type="text"
+              name="memo"
+              defaultValue={sp.memo ?? ""}
+              placeholder="메모에 포함된 단어"
+              className="input w-40 py-1.5 text-sm"
+            />
+          </label>
+          <button
+            type="submit"
+            className="rounded-md bg-brand-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-700"
+          >
+            필터 적용
+          </button>
+          {isFiltered && (
+            <Link href="/ledger/import" className="text-sm text-brand-500 underline">
+              필터 초기화
+            </Link>
+          )}
+        </form>
+      </Card>
+
+      {pending.length > 0 && (
+        <Card className="mb-6">
+          <h2 className="mb-1 text-sm font-semibold text-brand-900">
+            필터 조건에 맞는 거래 일괄 적용 ({pending.length}건)
+          </h2>
+          <p className="mb-3 text-xs text-brand-500">
+            위 필터 조건에 맞는 대기 중인 거래 전체에 같은 계정과목을 적용해 한 번에 원장으로
+            확정합니다. 선택한 계정과목의 수입/지출 구분과 다른 거래는 자동으로 건너뜁니다.
+          </p>
+          <form action={bulkConfirmFilteredImports} className="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="counterparty" value={sp.counterparty ?? ""} />
+            <input type="hidden" name="memo" value={sp.memo ?? ""} />
+            <input type="hidden" name="amountMin" value={sp.amountMin ?? ""} />
+            <input type="hidden" name="amountMax" value={sp.amountMax ?? ""} />
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-brand-700">계정과목</span>
+              <select name="accountId" required defaultValue="" className="input w-48 py-1.5 text-sm">
+                <option value="" disabled>
+                  계정과목 선택
+                </option>
+                {incomeAccounts.length > 0 && (
+                  <optgroup label="수입">
+                    {incomeAccounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        [{a.code}] {a.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {expenseAccounts.length > 0 && (
+                  <optgroup label="지출">
+                    {expenseAccounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        [{a.code}] {a.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-brand-700">사업</span>
+              <select name="projectId" defaultValue="" className="input w-36 py-1.5 text-sm">
+                <option value="">(사업 미지정)</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-brand-700">지급방법</span>
+              <select name="paymentMethod" defaultValue="TRANSFER" className="input w-28 py-1.5 text-sm">
+                {PAYMENT_METHODS.map((m) => (
+                  <option key={m} value={m}>
+                    {PAYMENT_METHOD_LABEL[m]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="submit"
+              className="rounded-md bg-brand-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-700"
+            >
+              이 조건의 거래 {pending.length}건에 일괄 적용
+            </button>
+          </form>
+        </Card>
+      )}
+
       <Card>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-brand-900">
@@ -93,18 +312,30 @@ export default async function BankImportPage({
           )}
         </div>
         {pending.length === 0 ? (
-          <EmptyState message="대기 중인 거래가 없습니다. 거래내역 파일을 업로드해 보세요." />
+          <EmptyState
+            message={
+              isFiltered
+                ? "필터 조건에 맞는 대기 중인 거래가 없습니다."
+                : "대기 중인 거래가 없습니다. 거래내역 파일을 업로드해 보세요."
+            }
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
-                  <th className="py-2 pr-3">날짜</th>
-                  <th className="py-2 pr-3">구분</th>
-                  <th className="py-2 pr-3 text-right">금액</th>
+                  {SORT_FIELDS.map((s) => (
+                    <SortLink
+                      key={s.field}
+                      field={s.field}
+                      label={s.label}
+                      align={s.align}
+                      currentSort={sort}
+                      currentDir={dir}
+                      filterParams={filterParams}
+                    />
+                  ))}
                   <th className="py-2 pr-3">거래내용</th>
-                  <th className="py-2 pr-3">거래처</th>
-                  <th className="py-2 pr-3">메모</th>
                   <th className="py-2 pr-3">계정과목 지정</th>
                   <th className="py-2 pr-3"></th>
                 </tr>
@@ -121,6 +352,9 @@ export default async function BankImportPage({
                       : activeFinancialAccounts;
                   const confirmRow = confirmImportedTransaction.bind(null, row.id);
                   const removeRow = deleteImportedTransaction.bind(null, row.id);
+                  const suggestedAccount = row.suggestedAccountId
+                    ? matchingAccounts.find((a) => a.id === row.suggestedAccountId)
+                    : undefined;
 
                   return (
                     <tr key={row.id} className="border-b border-brand-50 last:border-0 align-top">
@@ -136,9 +370,9 @@ export default async function BankImportPage({
                       <td className="py-2 pr-3 whitespace-nowrap text-right font-medium text-brand-900">
                         {formatWon(row.amount)}
                       </td>
-                      <td className="py-2 pr-3 whitespace-nowrap text-brand-700">{row.description ?? "-"}</td>
                       <td className="py-2 pr-3 whitespace-nowrap text-brand-700">{row.counterparty ?? "-"}</td>
                       <td className="py-2 pr-3 text-brand-500">{row.memo ?? "-"}</td>
+                      <td className="py-2 pr-3 whitespace-nowrap text-brand-700">{row.description ?? "-"}</td>
                       <td className="py-2 pr-3">
                         {matchingAccounts.length === 0 ? (
                           <p className="text-xs text-rose-500">
@@ -146,7 +380,17 @@ export default async function BankImportPage({
                           </p>
                         ) : (
                           <form action={confirmRow} className="flex flex-col gap-1.5">
-                            <select name="accountId" required defaultValue="" className="input py-1 text-xs">
+                            {suggestedAccount && (
+                              <p className="text-[11px] text-brand-500">
+                                추천: [{suggestedAccount.code}] {suggestedAccount.name} (이전 기록 참고)
+                              </p>
+                            )}
+                            <select
+                              name="accountId"
+                              required
+                              defaultValue={row.suggestedAccountId ?? ""}
+                              className="input py-1 text-xs"
+                            >
                               <option value="" disabled>
                                 계정과목 선택
                               </option>
@@ -156,7 +400,11 @@ export default async function BankImportPage({
                                 </option>
                               ))}
                             </select>
-                            <select name="projectId" defaultValue="" className="input py-1 text-xs">
+                            <select
+                              name="projectId"
+                              defaultValue={row.suggestedProjectId ?? ""}
+                              className="input py-1 text-xs"
+                            >
                               <option value="">(사업 미지정)</option>
                               {projects.map((p) => (
                                 <option key={p.id} value={p.id}>
