@@ -15,14 +15,82 @@ function emptyToNull(value: FormDataEntryValue | null): string | null {
   return str === "" ? null : str;
 }
 
-export async function listPendingImports() {
-  const user = await requireUser();
+export type PendingImportSort = "date" | "type" | "amount" | "counterparty" | "memo";
 
-  return prisma.importedTransaction.findMany({
-    where: { organizationId: user.organizationId ?? "", status: "PENDING" },
+export type PendingImportFilter = {
+  counterparty?: string;
+  memo?: string;
+  amountMin?: number;
+  amountMax?: number;
+  sort?: PendingImportSort;
+  dir?: "asc" | "desc";
+};
+
+function buildPendingWhere(
+  organizationId: string,
+  filter: Pick<PendingImportFilter, "counterparty" | "memo" | "amountMin" | "amountMax">
+): Prisma.ImportedTransactionWhereInput {
+  const where: Prisma.ImportedTransactionWhereInput = { organizationId, status: "PENDING" };
+  if (filter.counterparty) where.counterparty = { contains: filter.counterparty };
+  if (filter.memo) where.memo = { contains: filter.memo };
+  if (filter.amountMin !== undefined || filter.amountMax !== undefined) {
+    where.amount = {
+      ...(filter.amountMin !== undefined ? { gte: filter.amountMin } : {}),
+      ...(filter.amountMax !== undefined ? { lte: filter.amountMax } : {}),
+    };
+  }
+  return where;
+}
+
+function buildPendingOrderBy(
+  sort: PendingImportSort | undefined,
+  dir: "asc" | "desc"
+): Prisma.ImportedTransactionOrderByWithRelationInput[] {
+  switch (sort) {
+    case "amount":
+      return [{ amount: dir }];
+    case "counterparty":
+      return [{ counterparty: dir }];
+    case "memo":
+      return [{ memo: dir }];
+    case "type":
+      return [{ type: dir }];
+    case "date":
+    default:
+      return [{ transactionDate: dir }, { transactionTime: dir }];
+  }
+}
+
+/**
+ * 대기 중인 거래 목록을 조회합니다. 각 행에는, 같은 거래처·금액·거래내용으로 이미 원장에
+ * 확정된 기록이 있으면 그 계정과목/사업을 추천값으로 함께 돌려줍니다(계정과목 선택 시
+ * 기본값으로 미리 채워 반복 거래 입력을 줄여줍니다).
+ */
+export async function listPendingImports(filter: PendingImportFilter = {}) {
+  const user = await requireUser();
+  const organizationId = user.organizationId ?? "";
+
+  const rows = await prisma.importedTransaction.findMany({
+    where: buildPendingWhere(organizationId, filter),
     include: { financialAccount: true },
-    orderBy: [{ transactionDate: "desc" }, { transactionTime: "desc" }],
+    orderBy: buildPendingOrderBy(filter.sort, filter.dir ?? "desc"),
   });
+
+  return Promise.all(
+    rows.map(async (row) => {
+      const description = row.memo ?? row.description ?? "은행 거래 내역";
+      const match = await prisma.ledgerEntry.findFirst({
+        where: { organizationId, counterparty: row.counterparty, amount: row.amount, description },
+        orderBy: { date: "desc" },
+        select: { accountId: true, projectId: true },
+      });
+      return {
+        ...row,
+        suggestedAccountId: match?.accountId ?? null,
+        suggestedProjectId: match?.projectId ?? null,
+      };
+    })
+  );
 }
 
 export async function pendingImportCount() {
@@ -174,6 +242,107 @@ export async function deleteImportedTransaction(id: string) {
 
   await prisma.importedTransaction.delete({ where: { id } });
   revalidatePath("/ledger/import");
+}
+
+/**
+ * 현재 필터 조건(거래처/금액/메모)에 맞는 대기 중인 거래에 같은 계정과목을 한 번에 적용해
+ * 원장에 확정합니다. 선택한 계정과목의 수입/지출 구분과 다른 행은 건너뜁니다.
+ */
+export async function bulkConfirmFilteredImports(formData: FormData) {
+  const user = await requireUser();
+  const organizationId = user.organizationId as string;
+
+  const accountId = String(formData.get("accountId") ?? "").trim();
+  if (!accountId) throw new Error("계정과목을 선택하세요.");
+
+  const account = await prisma.account.findUnique({ where: { id: accountId } });
+  if (!account || account.organizationId !== organizationId) throw new Error("계정과목을 찾을 수 없습니다.");
+
+  const projectId = emptyToNull(formData.get("projectId"));
+  if (projectId) {
+    const project = await prisma.project.findUnique({ where: { id: projectId } });
+    if (!project || project.organizationId !== organizationId) throw new Error("사업을 찾을 수 없습니다.");
+  }
+
+  const paymentMethod = String(formData.get("paymentMethod") ?? "TRANSFER") as PaymentMethod;
+
+  const filter: PendingImportFilter = {
+    counterparty: emptyToNull(formData.get("counterparty")) ?? undefined,
+    memo: emptyToNull(formData.get("memo")) ?? undefined,
+    amountMin: emptyToNull(formData.get("amountMin")) ? Number(formData.get("amountMin")) : undefined,
+    amountMax: emptyToNull(formData.get("amountMax")) ? Number(formData.get("amountMax")) : undefined,
+  };
+
+  const rows = await prisma.importedTransaction.findMany({
+    where: buildPendingWhere(organizationId, filter),
+  });
+
+  let confirmed = 0;
+  let skippedType = 0;
+
+  await prisma.$transaction(
+    async (tx) => {
+      const voucherSeq = new Map<string, number>();
+
+      for (const row of rows) {
+        if (row.type !== account.type) {
+          skippedType += 1;
+          continue;
+        }
+
+        const year = row.transactionDate.getFullYear();
+        const key = `${row.type}-${year}`;
+        let seq = voucherSeq.get(key);
+        if (seq === undefined) {
+          const yearStart = new Date(year, 0, 1);
+          const yearEnd = new Date(year + 1, 0, 1);
+          seq = await tx.ledgerEntry.count({
+            where: { organizationId, type: row.type, date: { gte: yearStart, lt: yearEnd } },
+          });
+        }
+        seq += 1;
+        voucherSeq.set(key, seq);
+        const prefix = row.type === "INCOME" ? "INC" : "EXP";
+        const voucherNo = `${prefix}-${year}-${String(seq).padStart(4, "0")}`;
+
+        const entry = await tx.ledgerEntry.create({
+          data: {
+            organizationId,
+            voucherNo,
+            type: row.type as EntryType,
+            date: row.transactionDate,
+            accountId,
+            projectId,
+            financialAccountId: row.financialAccountId,
+            amount: row.amount,
+            counterparty: row.counterparty,
+            description: row.memo ?? row.description ?? "은행 거래 내역",
+            paymentMethod,
+            memo: [row.bankName, row.branch, row.transactionTime].filter(Boolean).join(" · ") || null,
+          },
+        });
+
+        await tx.importedTransaction.update({
+          where: { id: row.id },
+          data: { status: "CONFIRMED", ledgerEntryId: entry.id },
+        });
+        confirmed += 1;
+      }
+    },
+    { maxWait: 10_000, timeout: 60_000 }
+  );
+
+  revalidatePath("/ledger/import");
+  revalidatePath("/ledger");
+
+  const params = new URLSearchParams();
+  if (filter.counterparty) params.set("counterparty", filter.counterparty);
+  if (filter.memo) params.set("memo", filter.memo);
+  if (filter.amountMin !== undefined) params.set("amountMin", String(filter.amountMin));
+  if (filter.amountMax !== undefined) params.set("amountMax", String(filter.amountMax));
+  params.set("bulkConfirmed", String(confirmed));
+  params.set("bulkSkipped", String(skippedType));
+  redirect(`/ledger/import?${params.toString()}`);
 }
 
 /** 계정과목 대기 중인 가져온 거래를 전부 버립니다 (원장에 이미 확정된 거래는 영향 없음). */
