@@ -5,6 +5,7 @@ export type StatementFilter = {
   from?: string;
   to?: string;
   projectId?: string;
+  counterpartyId?: string;
 };
 
 export type AccountLine = {
@@ -18,6 +19,7 @@ export type Statement = {
   from?: string;
   to?: string;
   projectName?: string;
+  counterpartyName?: string;
   incomeLines: AccountLine[];
   expenseLines: AccountLine[];
   totalIncome: number;
@@ -44,6 +46,7 @@ export async function buildStatement(filter: StatementFilter): Promise<Statement
   }
 
   if (filter.projectId) where.projectId = filter.projectId;
+  if (filter.counterpartyId) where.counterpartyId = filter.counterpartyId;
 
   const entries = await prisma.ledgerEntry.findMany({
     where,
@@ -82,10 +85,17 @@ export async function buildStatement(filter: StatementFilter): Promise<Statement
     if (project && project.organizationId === organizationId) projectName = project.name;
   }
 
+  let counterpartyName: string | undefined;
+  if (filter.counterpartyId) {
+    const counterparty = await prisma.counterparty.findUnique({ where: { id: filter.counterpartyId } });
+    if (counterparty && counterparty.organizationId === organizationId) counterpartyName = counterparty.name;
+  }
+
   return {
     from: filter.from,
     to: filter.to,
     projectName,
+    counterpartyName,
     incomeLines,
     expenseLines,
     totalIncome,

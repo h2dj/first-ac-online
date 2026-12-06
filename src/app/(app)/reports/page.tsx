@@ -1,11 +1,12 @@
 import { buildStatement } from "@/lib/actions/reports";
 import { listProjects } from "@/lib/actions/projects";
+import { listCounterparties } from "@/lib/actions/counterparties";
 import { getOrganization } from "@/lib/actions/organization";
 import { Card, PageHeader, PrimaryButton, StatCard } from "@/components/ui";
 import PrintButton from "@/components/PrintButton";
 import { formatDate, formatWon } from "@/lib/utils";
 
-type SearchParams = { from?: string; to?: string; projectId?: string };
+type SearchParams = { from?: string; to?: string; projectId?: string; counterpartyId?: string };
 
 export default async function ReportsPage({
   searchParams,
@@ -13,9 +14,15 @@ export default async function ReportsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await searchParams;
-  const [statement, projects, org] = await Promise.all([
-    buildStatement({ from: sp.from || undefined, to: sp.to || undefined, projectId: sp.projectId || undefined }),
+  const [statement, projects, counterparties, org] = await Promise.all([
+    buildStatement({
+      from: sp.from || undefined,
+      to: sp.to || undefined,
+      projectId: sp.projectId || undefined,
+      counterpartyId: sp.counterpartyId || undefined,
+    }),
     listProjects(),
+    listCounterparties(),
     getOrganization(),
   ]);
 
@@ -28,6 +35,7 @@ export default async function ReportsPage({
   if (sp.from) exportParams.set("from", sp.from);
   if (sp.to) exportParams.set("to", sp.to);
   if (sp.projectId) exportParams.set("projectId", sp.projectId);
+  if (sp.counterpartyId) exportParams.set("counterpartyId", sp.counterpartyId);
   const exportHref = `/api/export/statement${exportParams.toString() ? `?${exportParams}` : ""}`;
 
   return (
@@ -49,7 +57,7 @@ export default async function ReportsPage({
       />
 
       <Card className="no-print mb-6">
-        <form method="GET" className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+        <form method="GET" className="grid grid-cols-1 gap-3 sm:grid-cols-5">
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-brand-600">시작일</span>
             <input type="date" name="from" defaultValue={sp.from ?? ""} className="input" />
@@ -65,6 +73,17 @@ export default async function ReportsPage({
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-brand-600">거래처</span>
+            <select name="counterpartyId" defaultValue={sp.counterpartyId ?? ""} className="input">
+              <option value="">전체 거래처</option>
+              {counterparties.map((cp) => (
+                <option key={cp.id} value={cp.id}>
+                  {cp.name}
                 </option>
               ))}
             </select>
@@ -92,6 +111,7 @@ export default async function ReportsPage({
           <p className="mt-1 text-xs text-brand-400">
             대상 기간: {periodLabel}
             {statement.projectName ? ` · 사업: ${statement.projectName}` : ""}
+            {statement.counterpartyName ? ` · 거래처: ${statement.counterpartyName}` : ""}
           </p>
         </div>
 

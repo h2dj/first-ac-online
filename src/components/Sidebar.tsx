@@ -47,7 +47,10 @@ const BASE_NAV_GROUPS: NavGroup[] = [
   },
   {
     title: "보고서",
-    items: [{ href: "/reports", label: "결산서", match: (p) => p.startsWith("/reports") }],
+    items: [
+      { href: "/reports", label: "결산서", match: (p) => p.startsWith("/reports") },
+      { href: "/counterparties", label: "거래처별 현황", match: (p) => p.startsWith("/counterparties") },
+    ],
   },
 ];
 

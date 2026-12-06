@@ -6,9 +6,22 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { requireAdmin } from "@/lib/auth/session";
 import { parseLegacyWorkbook, maskCardNumber } from "@/lib/legacyImport";
+import { resolveCounterpartyId } from "@/lib/actions/counterparties";
 import type { EntryType } from "@/types";
 
 type Tx = Prisma.TransactionClient;
+
+/** 같은 거래처명이 여러 행에 반복될 때 매번 다시 조회하지 않도록 이번 가져오기 동안만 캐시합니다. */
+function createCounterpartyResolver(tx: Tx, organizationId: string) {
+  const cache = new Map<string, string | null>();
+  return async (name: string | null): Promise<string | null> => {
+    const key = (name ?? "").trim();
+    if (!cache.has(key)) {
+      cache.set(key, await resolveCounterpartyId(tx, organizationId, name));
+    }
+    return cache.get(key) ?? null;
+  };
+}
 
 /**
  * 가져오기 중에는 결의서 번호를 매 행마다 COUNT로 다시 세지 않고, (유형, 연도)별로
@@ -188,6 +201,7 @@ export async function importLegacyWorkbook(formData: FormData) {
       );
 
       const nextVoucherNo = createVoucherNoGenerator(tx, organizationId);
+      const resolveCounterparty = createCounterpartyResolver(tx, organizationId);
 
       for (const row of parsed.ledgerRows) {
         const memo = `[${row.legacyKey}]`;
@@ -208,6 +222,7 @@ export async function importLegacyWorkbook(formData: FormData) {
           : null;
 
         const voucherNo = await nextVoucherNo(row.type, row.date);
+        const counterpartyId = await resolveCounterparty(row.counterparty);
 
         await tx.ledgerEntry.create({
           data: {
@@ -219,7 +234,7 @@ export async function importLegacyWorkbook(formData: FormData) {
             projectId,
             financialAccountId,
             amount: row.amount,
-            counterparty: row.counterparty,
+            counterpartyId,
             description: row.description,
             paymentMethod: row.paymentMethod,
             memo,

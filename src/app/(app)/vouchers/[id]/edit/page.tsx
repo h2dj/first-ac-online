@@ -44,7 +44,7 @@ export default async function EditVoucherPage({ params }: { params: Promise<{ id
             projectId: entry.projectId,
             financialAccountId: entry.financialAccountId,
             amount: entry.amount,
-            counterparty: entry.counterparty,
+            counterparty: entry.counterparty?.name ?? null,
             description: entry.description,
             paymentMethod: entry.paymentMethod,
             drafterName: entry.drafterName,
