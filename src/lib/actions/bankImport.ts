@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
 import { generateVoucherNo } from "@/lib/actions/ledger";
 import { findFinancialAccountByNumber } from "@/lib/actions/financialAccounts";
+import { resolveCounterpartyId } from "@/lib/actions/counterparties";
 import { parseBankStatement, type BankType } from "@/lib/bankImport";
 import { EntryType, PaymentMethod } from "@/types";
 
@@ -80,7 +81,12 @@ export async function listPendingImports(filter: PendingImportFilter = {}) {
     rows.map(async (row) => {
       const description = row.memo ?? row.description ?? "은행 거래 내역";
       const match = await prisma.ledgerEntry.findFirst({
-        where: { organizationId, counterparty: row.counterparty, amount: row.amount, description },
+        where: {
+          organizationId,
+          amount: row.amount,
+          description,
+          counterparty: row.counterparty ? { is: { name: row.counterparty } } : null,
+        },
         orderBy: { date: "desc" },
         select: { accountId: true, projectId: true },
       });
@@ -196,7 +202,8 @@ export async function confirmImportedTransaction(id: string, formData: FormData)
     imported.memo ??
     imported.description ??
     "은행 거래 내역";
-  const counterparty = emptyToNull(formData.get("counterparty")) ?? imported.counterparty;
+  const counterpartyText = emptyToNull(formData.get("counterparty")) ?? imported.counterparty;
+  const counterpartyId = await resolveCounterpartyId(prisma, organizationId, counterpartyText);
   const paymentMethod = (String(formData.get("paymentMethod") ?? "TRANSFER") as PaymentMethod);
 
   const type = imported.type as EntryType;
@@ -212,7 +219,7 @@ export async function confirmImportedTransaction(id: string, formData: FormData)
       projectId,
       financialAccountId,
       amount: imported.amount,
-      counterparty,
+      counterpartyId,
       description,
       paymentMethod,
       memo: [imported.bankName, imported.branch, imported.transactionTime]
@@ -266,6 +273,9 @@ export async function bulkConfirmFilteredImports(formData: FormData) {
 
   const paymentMethod = String(formData.get("paymentMethod") ?? "TRANSFER") as PaymentMethod;
 
+  // 메모가 없는 거래의 적요로 쓸 공통 입력값. 메모가 있는 거래는 그 메모를 그대로 적요로 씁니다.
+  const descriptionForNoMemo = emptyToNull(formData.get("description"));
+
   // 비워두면 각 거래에 이미 연결된(또는 자동 매칭된) 통장/카드를 그대로 씁니다.
   const financialAccountIdOverride = emptyToNull(formData.get("financialAccountId"));
   if (financialAccountIdOverride) {
@@ -286,12 +296,20 @@ export async function bulkConfirmFilteredImports(formData: FormData) {
     where: buildPendingWhere(organizationId, filter),
   });
 
+  // 메모 없이 적요를 은행 거래내용이나 "은행 거래 내역" 같은 문구로 조용히 채우지 않도록,
+  // 메모 없는 대상 거래가 하나라도 있으면 공통 적요 입력을 반드시 받습니다.
+  const hasRowWithoutMemo = rows.some((row) => row.type === account.type && !(row.memo ?? "").trim());
+  if (hasRowWithoutMemo && !descriptionForNoMemo) {
+    throw new Error("메모가 없는 거래가 있습니다. 그 거래들의 적요로 쓸 내용을 입력하세요.");
+  }
+
   let confirmed = 0;
   let skippedType = 0;
 
   await prisma.$transaction(
     async (tx) => {
       const voucherSeq = new Map<string, number>();
+      const counterpartyCache = new Map<string, string | null>();
 
       for (const row of rows) {
         if (row.type !== account.type) {
@@ -314,6 +332,12 @@ export async function bulkConfirmFilteredImports(formData: FormData) {
         const prefix = row.type === "INCOME" ? "INC" : "EXP";
         const voucherNo = `${prefix}-${year}-${String(seq).padStart(4, "0")}`;
 
+        const counterpartyKey = (row.counterparty ?? "").trim();
+        if (!counterpartyCache.has(counterpartyKey)) {
+          counterpartyCache.set(counterpartyKey, await resolveCounterpartyId(tx, organizationId, row.counterparty));
+        }
+        const counterpartyId = counterpartyCache.get(counterpartyKey) ?? null;
+
         const entry = await tx.ledgerEntry.create({
           data: {
             organizationId,
@@ -324,8 +348,8 @@ export async function bulkConfirmFilteredImports(formData: FormData) {
             projectId,
             financialAccountId: financialAccountIdOverride ?? row.financialAccountId,
             amount: row.amount,
-            counterparty: row.counterparty,
-            description: row.memo ?? row.description ?? "은행 거래 내역",
+            counterpartyId,
+            description: (row.memo ?? "").trim() || descriptionForNoMemo || row.description || "은행 거래 내역",
             paymentMethod,
             memo: [row.bankName, row.branch, row.transactionTime].filter(Boolean).join(" · ") || null,
           },

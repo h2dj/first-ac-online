@@ -31,6 +31,7 @@ model Organization {
   accounts              Account[]
   projects              Project[]
   financialAccounts     FinancialAccount[]
+  counterparties        Counterparty[]
   entries               LedgerEntry[]
   importedTransactions  ImportedTransaction[]
   createdAt             DateTime              @default(now())
@@ -100,6 +101,21 @@ model FinancialAccount {
   @@index([organizationId, type])
 }
 
+/// 거래처 (지급처/납부자 등). 결의서 작성 시 입력한 이름으로 단체별로 자동 등록되며,
+/// 거래처별 원장·결산 조회에 쓰입니다.
+model Counterparty {
+  id             String        @id @default(cuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  entries        LedgerEntry[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
 /// 원장 항목 (수입/지출 결의 내역, 단체별로 격리)
 model LedgerEntry {
   id                 String               @id @default(cuid())
@@ -115,7 +131,8 @@ model LedgerEntry {
   financialAccountId String? // 거래에 사용한 통장/카드
   financialAccount   FinancialAccount?    @relation(fields: [financialAccountId], references: [id])
   amount             Int // 금액 (원)
-  counterparty       String? // 거래처 / 지급처 / 납부자
+  counterpartyId     String? // 거래처 / 지급처 / 납부자
+  counterparty       Counterparty?        @relation(fields: [counterpartyId], references: [id])
   description        String // 적요
   paymentMethod      String               @default("TRANSFER") // "CASH" | "TRANSFER" | "CARD" | "OTHER"
   drafterName        String? // 결의자(작성자)
@@ -132,6 +149,7 @@ model LedgerEntry {
   @@index([projectId])
   @@index([accountId])
   @@index([financialAccountId])
+  @@index([counterpartyId])
 }
 
 /// 원장 항목에 첨부된 증빙 파일 (영수증, 계약서 등)

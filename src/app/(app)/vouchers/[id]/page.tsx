@@ -54,7 +54,7 @@ export default async function VoucherViewPage({ params }: { params: Promise<{ id
           <Row label="금액" value={formatWon(entry.amount)} emphasize />
           <Row label="결제 수단" value={PAYMENT_METHOD_LABEL[entry.paymentMethod] ?? entry.paymentMethod} />
           <Row label="통장/카드" value={financialAccountLabel(entry.financialAccount)} />
-          <Row label="거래처/지급처" value={entry.counterparty ?? "-"} />
+          <Row label="거래처/지급처" value={entry.counterparty?.name ?? "-"} />
           <Row label="증빙" value={entry.attachmentNote ?? "-"} />
           <Row label="결의자" value={entry.drafterName ?? "-"} />
           <Row label="승인자" value={entry.approverName ?? "-"} />

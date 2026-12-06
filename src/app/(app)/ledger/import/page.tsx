@@ -104,6 +104,7 @@ export default async function BankImportPage({
   const expenseAccounts = activeAccounts.filter((a) => a.type === "EXPENSE");
 
   const isFiltered = Boolean(sp.counterparty || sp.memo || sp.amountMin || sp.amountMax);
+  const hasRowWithoutMemo = pending.some((row) => !(row.memo ?? "").trim());
 
   // 정렬 상태를 유지한 채로 필터만 바뀔 수 있도록, 정렬 조건은 필터 폼에 숨은 값으로 함께 보냅니다.
   // 반대로 정렬 링크는 현재 필터 조건을 그대로 유지한 채 정렬만 바꿉니다.
@@ -235,9 +236,15 @@ export default async function BankImportPage({
           <p className="mb-3 text-xs text-brand-500">
             위 필터 조건에 맞는 대기 중인 거래 전체에 같은 계정과목을 적용해 한 번에 원장으로
             확정합니다. 통장/카드는 비워두면 각 거래에 이미 연결된 값을 그대로 쓰고, 선택하면
-            전체에 그 통장/카드로 덮어씁니다. 선택한 계정과목의 수입/지출 구분과 다른 거래는
-            자동으로 건너뜁니다.
+            전체에 그 통장/카드로 덮어씁니다. 적요는 거래에 메모가 있으면 그 메모를 그대로
+            쓰고, 메모가 없는 거래만 아래 입력값을 적요로 씁니다. 선택한 계정과목의 수입/지출
+            구분과 다른 거래는 자동으로 건너뜁니다.
           </p>
+          {hasRowWithoutMemo && (
+            <p className="mb-3 text-xs font-medium text-rose-600">
+              메모가 없는 거래가 포함되어 있어, 그 거래들의 적요로 쓸 내용을 반드시 입력해야 합니다.
+            </p>
+          )}
           <form action={bulkConfirmFilteredImports} className="flex flex-wrap items-end gap-3">
             <input type="hidden" name="counterparty" value={sp.counterparty ?? ""} />
             <input type="hidden" name="memo" value={sp.memo ?? ""} />
@@ -300,6 +307,18 @@ export default async function BankImportPage({
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-brand-700">
+                적요 (메모 없는 거래용){hasRowWithoutMemo && <span className="ml-0.5 text-rose-500">*</span>}
+              </span>
+              <input
+                type="text"
+                name="description"
+                required={hasRowWithoutMemo}
+                placeholder="예: 카드 가맹점 결제"
+                className="input w-48 py-1.5 text-sm"
+              />
             </label>
             <button
               type="submit"

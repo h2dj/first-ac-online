@@ -19,7 +19,7 @@ type LedgerEntryRow = {
     cardNumberMasked: string | null;
   } | null;
   amount: number;
-  counterparty: string | null;
+  counterparty: { name: string } | null;
   description: string;
   paymentMethod: string;
   drafterName: string | null;
@@ -78,7 +78,7 @@ export async function buildLedgerWorkbookBuffer(entries: LedgerEntryRow[], orgNa
       project: entry.project?.name ?? "",
       financialAccount: entry.financialAccount ? financialAccountLabel(entry.financialAccount) : "",
       description: entry.description,
-      counterparty: entry.counterparty ?? "",
+      counterparty: entry.counterparty?.name ?? "",
       paymentMethod: PAYMENT_METHOD_LABEL[entry.paymentMethod] ?? entry.paymentMethod,
       amount: entry.amount,
       drafterName: entry.drafterName ?? "",
@@ -121,7 +121,7 @@ export async function buildStatementWorkbookBuffer(statement: Statement, orgName
   sheet.mergeCells("A2:C2");
   const periodLabel = `대상 기간: ${statement.from ?? "처음"} ~ ${statement.to ?? "현재"}${
     statement.projectName ? ` · 사업: ${statement.projectName}` : ""
-  }`;
+  }${statement.counterpartyName ? ` · 거래처: ${statement.counterpartyName}` : ""}`;
   sheet.getCell("A2").value = periodLabel;
   sheet.getCell("A2").font = { italic: true, color: { argb: "FF666666" } };
 

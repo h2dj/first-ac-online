@@ -3,6 +3,7 @@ import { listLedgerEntries, ledgerTotals, type LedgerFilter } from "@/lib/action
 import { listAccounts } from "@/lib/actions/accounts";
 import { listProjects } from "@/lib/actions/projects";
 import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
+import { listCounterparties } from "@/lib/actions/counterparties";
 import { Badge, Card, EmptyState, PageHeader, PrimaryButton, SecondaryButton, StatCard } from "@/components/ui";
 import { financialAccountLabel, formatDate, formatWon } from "@/lib/utils";
 
@@ -11,6 +12,7 @@ type SearchParams = {
   accountId?: string;
   projectId?: string;
   financialAccountId?: string;
+  counterpartyId?: string;
   from?: string;
   to?: string;
   q?: string;
@@ -28,17 +30,19 @@ export default async function LedgerPage({
     accountId: sp.accountId || undefined,
     projectId: sp.projectId || undefined,
     financialAccountId: sp.financialAccountId || undefined,
+    counterpartyId: sp.counterpartyId || undefined,
     from: sp.from || undefined,
     to: sp.to || undefined,
     q: sp.q || undefined,
   };
 
-  const [entries, totals, accounts, projects, financialAccounts] = await Promise.all([
+  const [entries, totals, accounts, projects, financialAccounts, counterparties] = await Promise.all([
     listLedgerEntries(filter),
     ledgerTotals(filter),
     listAccounts(),
     listProjects(),
     listFinancialAccounts(),
+    listCounterparties(),
   ]);
 
   const exportParams = new URLSearchParams();
@@ -46,6 +50,7 @@ export default async function LedgerPage({
   if (filter.accountId) exportParams.set("accountId", filter.accountId);
   if (filter.projectId) exportParams.set("projectId", filter.projectId);
   if (filter.financialAccountId) exportParams.set("financialAccountId", filter.financialAccountId);
+  if (filter.counterpartyId) exportParams.set("counterpartyId", filter.counterpartyId);
   if (filter.from) exportParams.set("from", filter.from);
   if (filter.to) exportParams.set("to", filter.to);
   if (filter.q) exportParams.set("q", filter.q);
@@ -130,6 +135,18 @@ export default async function LedgerPage({
           </label>
 
           <label className="block">
+            <span className="mb-1 block text-xs font-medium text-brand-600">거래처</span>
+            <select name="counterpartyId" defaultValue={sp.counterpartyId ?? ""} className="input">
+              <option value="">전체</option>
+              {counterparties.map((cp) => (
+                <option key={cp.id} value={cp.id}>
+                  {cp.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
             <span className="mb-1 block text-xs font-medium text-brand-600">시작일</span>
             <input type="date" name="from" defaultValue={sp.from ?? ""} className="input" />
           </label>
@@ -194,7 +211,7 @@ export default async function LedgerPage({
                       {entry.financialAccount ? financialAccountLabel(entry.financialAccount) : "-"}
                     </td>
                     <td className="py-2 pr-3 text-brand-700">{entry.description}</td>
-                    <td className="py-2 pr-3 whitespace-nowrap text-brand-500">{entry.counterparty ?? "-"}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap text-brand-500">{entry.counterparty?.name ?? "-"}</td>
                     <td className="py-2 pr-3 whitespace-nowrap text-right font-medium text-brand-900">
                       {formatWon(entry.amount)}
                     </td>

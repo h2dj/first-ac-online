@@ -7,12 +7,14 @@ import { Prisma } from "@prisma/client";
 import { EntryType, PaymentMethod } from "@/types";
 import { requireUser } from "@/lib/auth/session";
 import { deleteAttachmentFile, saveAttachment } from "@/lib/storage";
+import { resolveCounterpartyId } from "@/lib/actions/counterparties";
 
 export type LedgerFilter = {
   type?: EntryType;
   accountId?: string;
   projectId?: string;
   financialAccountId?: string;
+  counterpartyId?: string;
   from?: string;
   to?: string;
   q?: string;
@@ -27,6 +29,7 @@ export async function listLedgerEntries(filter: LedgerFilter = {}) {
   if (filter.accountId) where.accountId = filter.accountId;
   if (filter.projectId) where.projectId = filter.projectId;
   if (filter.financialAccountId) where.financialAccountId = filter.financialAccountId;
+  if (filter.counterpartyId) where.counterpartyId = filter.counterpartyId;
 
   if (filter.from || filter.to) {
     where.date = {};
@@ -41,14 +44,14 @@ export async function listLedgerEntries(filter: LedgerFilter = {}) {
   if (filter.q) {
     where.OR = [
       { description: { contains: filter.q } },
-      { counterparty: { contains: filter.q } },
+      { counterparty: { name: { contains: filter.q } } },
       { voucherNo: { contains: filter.q } },
     ];
   }
 
   return prisma.ledgerEntry.findMany({
     where,
-    include: { account: true, project: true, financialAccount: true },
+    include: { account: true, project: true, financialAccount: true, counterparty: true },
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
   });
 }
@@ -58,7 +61,7 @@ export async function getLedgerEntry(id: string) {
 
   const entry = await prisma.ledgerEntry.findUnique({
     where: { id },
-    include: { account: true, project: true, financialAccount: true, attachments: true },
+    include: { account: true, project: true, financialAccount: true, counterparty: true, attachments: true },
   });
   if (!entry || entry.organizationId !== user.organizationId) return null;
   return entry;
@@ -174,6 +177,7 @@ export async function createLedgerEntry(type: EntryType, formData: FormData) {
   await assertOwnReferences(organizationId, accountId, projectId, financialAccountId);
 
   const voucherNo = await generateVoucherNo(organizationId, type, date);
+  const counterpartyId = await resolveCounterpartyId(prisma, organizationId, String(formData.get("counterparty") ?? ""));
 
   const entry = await prisma.ledgerEntry.create({
     data: {
@@ -185,7 +189,7 @@ export async function createLedgerEntry(type: EntryType, formData: FormData) {
       projectId,
       financialAccountId,
       amount,
-      counterparty: emptyToNull(formData.get("counterparty")),
+      counterpartyId,
       description,
       paymentMethod: (String(formData.get("paymentMethod") ?? "TRANSFER") as PaymentMethod),
       drafterName: emptyToNull(formData.get("drafterName")),
@@ -235,6 +239,8 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
 
   await assertOwnReferences(organizationId, accountId, projectId, financialAccountId);
 
+  const counterpartyId = await resolveCounterpartyId(prisma, organizationId, String(formData.get("counterparty") ?? ""));
+
   await prisma.ledgerEntry.update({
     where: { id },
     data: {
@@ -243,7 +249,7 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
       projectId,
       financialAccountId,
       amount,
-      counterparty: emptyToNull(formData.get("counterparty")),
+      counterpartyId,
       description,
       paymentMethod: (String(formData.get("paymentMethod") ?? "TRANSFER") as PaymentMethod),
       drafterName: emptyToNull(formData.get("drafterName")),

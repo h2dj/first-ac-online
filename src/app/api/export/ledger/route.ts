@@ -13,6 +13,7 @@ export async function GET(request: Request) {
     accountId: searchParams.get("accountId") || undefined,
     projectId: searchParams.get("projectId") || undefined,
     financialAccountId: searchParams.get("financialAccountId") || undefined,
+    counterpartyId: searchParams.get("counterpartyId") || undefined,
     from: searchParams.get("from") || undefined,
     to: searchParams.get("to") || undefined,
     q: searchParams.get("q") || undefined,
