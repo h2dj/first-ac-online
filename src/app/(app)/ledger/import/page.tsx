@@ -234,7 +234,9 @@ export default async function BankImportPage({
           </h2>
           <p className="mb-3 text-xs text-brand-500">
             위 필터 조건에 맞는 대기 중인 거래 전체에 같은 계정과목을 적용해 한 번에 원장으로
-            확정합니다. 선택한 계정과목의 수입/지출 구분과 다른 거래는 자동으로 건너뜁니다.
+            확정합니다. 통장/카드는 비워두면 각 거래에 이미 연결된 값을 그대로 쓰고, 선택하면
+            전체에 그 통장/카드로 덮어씁니다. 선택한 계정과목의 수입/지출 구분과 다른 거래는
+            자동으로 건너뜁니다.
           </p>
           <form action={bulkConfirmFilteredImports} className="flex flex-wrap items-end gap-3">
             <input type="hidden" name="counterparty" value={sp.counterparty ?? ""} />
@@ -284,6 +286,17 @@ export default async function BankImportPage({
                 {PAYMENT_METHODS.map((m) => (
                   <option key={m} value={m}>
                     {PAYMENT_METHOD_LABEL[m]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-brand-700">통장/카드</span>
+              <select name="financialAccountId" defaultValue="" className="input w-40 py-1.5 text-sm">
+                <option value="">(각 거래의 기존 값 유지)</option>
+                {activeFinancialAccounts.map((fa) => (
+                  <option key={fa.id} value={fa.id}>
+                    {financialAccountLabel(fa)}
                   </option>
                 ))}
               </select>

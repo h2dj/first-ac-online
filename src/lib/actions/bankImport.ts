@@ -266,6 +266,15 @@ export async function bulkConfirmFilteredImports(formData: FormData) {
 
   const paymentMethod = String(formData.get("paymentMethod") ?? "TRANSFER") as PaymentMethod;
 
+  // 비워두면 각 거래에 이미 연결된(또는 자동 매칭된) 통장/카드를 그대로 씁니다.
+  const financialAccountIdOverride = emptyToNull(formData.get("financialAccountId"));
+  if (financialAccountIdOverride) {
+    const financialAccount = await prisma.financialAccount.findUnique({ where: { id: financialAccountIdOverride } });
+    if (!financialAccount || financialAccount.organizationId !== organizationId) {
+      throw new Error("통장/카드를 찾을 수 없습니다.");
+    }
+  }
+
   const filter: PendingImportFilter = {
     counterparty: emptyToNull(formData.get("counterparty")) ?? undefined,
     memo: emptyToNull(formData.get("memo")) ?? undefined,
@@ -313,7 +322,7 @@ export async function bulkConfirmFilteredImports(formData: FormData) {
             date: row.transactionDate,
             accountId,
             projectId,
-            financialAccountId: row.financialAccountId,
+            financialAccountId: financialAccountIdOverride ?? row.financialAccountId,
             amount: row.amount,
             counterparty: row.counterparty,
             description: row.memo ?? row.description ?? "은행 거래 내역",
