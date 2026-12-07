@@ -14,6 +14,7 @@ export async function GET(request: Request) {
     to: searchParams.get("to") || undefined,
     projectId: searchParams.get("projectId") || undefined,
     counterpartyId: searchParams.get("counterpartyId") || undefined,
+    financialAccountId: searchParams.get("financialAccountId") || undefined,
   };
 
   const [statement, org] = await Promise.all([buildStatement(filter), getOrganization()]);

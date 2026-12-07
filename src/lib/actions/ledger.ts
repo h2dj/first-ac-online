@@ -8,6 +8,7 @@ import { EntryType, PaymentMethod } from "@/types";
 import { requireUser } from "@/lib/auth/session";
 import { deleteAttachmentFile, saveAttachment } from "@/lib/storage";
 import { resolveCounterpartyId } from "@/lib/actions/counterparties";
+import { resolveFinancialAccountFilterIds } from "@/lib/actions/financialAccounts";
 
 export type LedgerFilter = {
   type?: EntryType;
@@ -28,7 +29,11 @@ export async function listLedgerEntries(filter: LedgerFilter = {}) {
   if (filter.type) where.type = filter.type;
   if (filter.accountId) where.accountId = filter.accountId;
   if (filter.projectId) where.projectId = filter.projectId;
-  if (filter.financialAccountId) where.financialAccountId = filter.financialAccountId;
+  if (filter.financialAccountId) {
+    // 통장을 선택하면, 그 통장에 연결된 체크카드로 쓴 지출도 함께 보여줍니다.
+    const ids = await resolveFinancialAccountFilterIds(user.organizationId ?? "", filter.financialAccountId);
+    where.financialAccountId = ids.length > 1 ? { in: ids } : filter.financialAccountId;
+  }
   if (filter.counterpartyId) where.counterpartyId = filter.counterpartyId;
 
   if (filter.from || filter.to) {
@@ -61,7 +66,15 @@ export async function getLedgerEntry(id: string) {
 
   const entry = await prisma.ledgerEntry.findUnique({
     where: { id },
-    include: { account: true, project: true, financialAccount: true, counterparty: true, attachments: true },
+    include: {
+      account: true,
+      project: true,
+      financialAccount: true,
+      counterparty: true,
+      attachments: true,
+      bankFeeEntry: true,
+      feeForEntry: true,
+    },
   });
   if (!entry || entry.organizationId !== user.organizationId) return null;
   return entry;
@@ -104,6 +117,26 @@ export async function generateVoucherNo(organizationId: string, type: EntryType,
 function emptyToNull(value: FormDataEntryValue | null): string | null {
   const str = String(value ?? "").trim();
   return str === "" ? null : str;
+}
+
+/** 폼의 은행수수료 입력(금액+계정과목)을 읽어 검증합니다. 금액이 0/빈 값이면 null을 돌려줍니다. */
+async function readBankFee(
+  organizationId: string,
+  formData: FormData
+): Promise<{ amount: number; accountId: string } | null> {
+  const amountRaw = String(formData.get("bankFeeAmount") ?? "").trim().replace(/,/g, "");
+  const amount = amountRaw ? Number(amountRaw) : 0;
+  if (!amount || amount <= 0) return null;
+
+  const accountId = emptyToNull(formData.get("bankFeeAccountId"));
+  if (!accountId) throw new Error("은행수수료를 입력했다면 수수료 계정과목을 선택하세요.");
+
+  const account = await prisma.account.findUnique({ where: { id: accountId } });
+  if (!account || account.organizationId !== organizationId) {
+    throw new Error("수수료 계정과목을 찾을 수 없습니다.");
+  }
+
+  return { amount, accountId };
 }
 
 /** formData의 "files" 필드에서 실제로 내용이 있는 File만 골라냅니다. */
@@ -178,6 +211,8 @@ export async function createLedgerEntry(type: EntryType, formData: FormData) {
 
   const voucherNo = await generateVoucherNo(organizationId, type, date);
   const counterpartyId = await resolveCounterpartyId(prisma, organizationId, String(formData.get("counterparty") ?? ""));
+  const paymentMethod = String(formData.get("paymentMethod") ?? "TRANSFER") as PaymentMethod;
+  const bankFee = type === "EXPENSE" ? await readBankFee(organizationId, formData) : null;
 
   const entry = await prisma.ledgerEntry.create({
     data: {
@@ -191,13 +226,33 @@ export async function createLedgerEntry(type: EntryType, formData: FormData) {
       amount,
       counterpartyId,
       description,
-      paymentMethod: (String(formData.get("paymentMethod") ?? "TRANSFER") as PaymentMethod),
+      paymentMethod,
       drafterName: emptyToNull(formData.get("drafterName")),
       approverName: emptyToNull(formData.get("approverName")),
       attachmentNote: emptyToNull(formData.get("attachmentNote")),
       memo: emptyToNull(formData.get("memo")),
     },
   });
+
+  if (bankFee) {
+    const feeVoucherNo = await generateVoucherNo(organizationId, "EXPENSE", date);
+    const feeEntry = await prisma.ledgerEntry.create({
+      data: {
+        organizationId,
+        voucherNo: feeVoucherNo,
+        type: "EXPENSE",
+        date,
+        accountId: bankFee.accountId,
+        projectId,
+        financialAccountId,
+        amount: bankFee.amount,
+        description: `${description} (계좌이체 수수료)`,
+        paymentMethod,
+        memo: `결의서 ${voucherNo}의 은행수수료`,
+      },
+    });
+    await prisma.ledgerEntry.update({ where: { id: entry.id }, data: { bankFeeEntryId: feeEntry.id } });
+  }
 
   if (files.length > 0) {
     await saveAttachmentsForEntry(entry.id, files);
@@ -219,7 +274,7 @@ async function requireOwnLedgerEntry(id: string, organizationId: string | null) 
 export async function updateLedgerEntry(id: string, formData: FormData) {
   const user = await requireUser();
   const organizationId = user.organizationId as string;
-  await requireOwnLedgerEntry(id, organizationId);
+  const existingEntry = await requireOwnLedgerEntry(id, organizationId);
 
   const dateRaw = String(formData.get("date") ?? "").trim();
   const accountId = String(formData.get("accountId") ?? "").trim();
@@ -240,6 +295,8 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
   await assertOwnReferences(organizationId, accountId, projectId, financialAccountId);
 
   const counterpartyId = await resolveCounterpartyId(prisma, organizationId, String(formData.get("counterparty") ?? ""));
+  const paymentMethod = String(formData.get("paymentMethod") ?? "TRANSFER") as PaymentMethod;
+  const bankFee = existingEntry.type === "EXPENSE" ? await readBankFee(organizationId, formData) : null;
 
   await prisma.ledgerEntry.update({
     where: { id },
@@ -251,13 +308,52 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
       amount,
       counterpartyId,
       description,
-      paymentMethod: (String(formData.get("paymentMethod") ?? "TRANSFER") as PaymentMethod),
+      paymentMethod,
       drafterName: emptyToNull(formData.get("drafterName")),
       approverName: emptyToNull(formData.get("approverName")),
       attachmentNote: emptyToNull(formData.get("attachmentNote")),
       memo: emptyToNull(formData.get("memo")),
     },
   });
+
+  if (existingEntry.type === "EXPENSE") {
+    if (bankFee) {
+      if (existingEntry.bankFeeEntryId) {
+        await prisma.ledgerEntry.update({
+          where: { id: existingEntry.bankFeeEntryId },
+          data: {
+            date: new Date(dateRaw),
+            accountId: bankFee.accountId,
+            financialAccountId,
+            amount: bankFee.amount,
+            description: `${description} (계좌이체 수수료)`,
+            paymentMethod,
+          },
+        });
+      } else {
+        const feeVoucherNo = await generateVoucherNo(organizationId, "EXPENSE", new Date(dateRaw));
+        const feeEntry = await prisma.ledgerEntry.create({
+          data: {
+            organizationId,
+            voucherNo: feeVoucherNo,
+            type: "EXPENSE",
+            date: new Date(dateRaw),
+            accountId: bankFee.accountId,
+            projectId,
+            financialAccountId,
+            amount: bankFee.amount,
+            description: `${description} (계좌이체 수수료)`,
+            paymentMethod,
+            memo: `결의서 ${existingEntry.voucherNo}의 은행수수료`,
+          },
+        });
+        await prisma.ledgerEntry.update({ where: { id }, data: { bankFeeEntryId: feeEntry.id } });
+      }
+    } else if (existingEntry.bankFeeEntryId) {
+      // 수수료를 0으로 지우면 분리해 뒀던 수수료 결의서도 함께 지웁니다.
+      await prisma.ledgerEntry.delete({ where: { id: existingEntry.bankFeeEntryId } });
+    }
+  }
 
   if (files.length > 0) {
     await saveAttachmentsForEntry(id, files);
@@ -271,11 +367,16 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
 
 export async function deleteLedgerEntry(id: string) {
   const user = await requireUser();
-  await requireOwnLedgerEntry(id, user.organizationId);
+  const entry = await requireOwnLedgerEntry(id, user.organizationId);
 
-  const attachments = await prisma.attachment.findMany({ where: { ledgerEntryId: id } });
+  // 분리해 둔 은행수수료 결의서가 있으면 함께 지웁니다 (따로 남겨두면 의미가 없는 항목이 됩니다).
+  const relatedIds = entry.bankFeeEntryId ? [id, entry.bankFeeEntryId] : [id];
+  const attachments = await prisma.attachment.findMany({ where: { ledgerEntryId: { in: relatedIds } } });
   await Promise.all(attachments.map((a) => deleteAttachmentFile(a.storedPath)));
 
+  if (entry.bankFeeEntryId) {
+    await prisma.ledgerEntry.delete({ where: { id: entry.bankFeeEntryId } });
+  }
   await prisma.ledgerEntry.delete({ where: { id } });
   revalidatePath("/ledger");
   revalidatePath("/vouchers");

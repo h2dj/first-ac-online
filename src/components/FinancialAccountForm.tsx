@@ -3,6 +3,8 @@ import { FINANCIAL_ACCOUNT_TYPES } from "@/types";
 
 const TYPE_LABEL: Record<string, string> = { BANK: "통장(계좌)", CARD: "카드" };
 
+type BankAccountOption = { id: string; name: string; bankName: string | null; accountNumber: string | null };
+
 type Defaults = {
   type?: string;
   name?: string;
@@ -10,6 +12,7 @@ type Defaults = {
   accountNumber?: string | null;
   cardCompany?: string | null;
   cardNumberMasked?: string | null;
+  linkedBankAccountId?: string | null;
   memo?: string | null;
   isActive?: boolean;
 };
@@ -17,12 +20,14 @@ type Defaults = {
 export default function FinancialAccountForm({
   action,
   defaults,
+  bankAccounts,
   submitLabel,
   cancelHref,
   showActiveToggle,
 }: {
   action: (formData: FormData) => void;
   defaults?: Defaults;
+  bankAccounts: BankAccountOption[];
   submitLabel: string;
   cancelHref: string;
   showActiveToggle?: boolean;
@@ -99,6 +104,21 @@ export default function FinancialAccountForm({
               placeholder="예: **** **** **** 1234"
               className="input"
             />
+          </Field>
+          <Field label="연결된 통장" required>
+            <select name="linkedBankAccountId" defaultValue={defaults?.linkedBankAccountId ?? ""} className="input">
+              <option value="" disabled>
+                선택하세요
+              </option>
+              {bankAccounts.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} {[b.bankName, b.accountNumber].filter(Boolean).join(" ")}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs text-brand-400">
+              체크카드가 실제로 출금되는 통장입니다. 그 통장의 원장/결산에 이 카드의 지출도 함께 표시됩니다.
+            </span>
           </Field>
         </div>
       </div>

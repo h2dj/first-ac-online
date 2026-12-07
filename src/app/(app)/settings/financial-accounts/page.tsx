@@ -19,8 +19,8 @@ export default async function FinancialAccountsSettingsPage() {
       />
 
       <div className="space-y-6">
-        <FinancialAccountTable title="통장(계좌)" accounts={bankAccounts} kind="BANK" />
-        <FinancialAccountTable title="카드" accounts={cardAccounts} kind="CARD" />
+        <FinancialAccountTable title="통장(계좌)" accounts={bankAccounts} kind="BANK" allAccounts={accounts} />
+        <FinancialAccountTable title="카드" accounts={cardAccounts} kind="CARD" allAccounts={accounts} />
       </div>
     </div>
   );
@@ -30,10 +30,12 @@ function FinancialAccountTable({
   title,
   accounts,
   kind,
+  allAccounts,
 }: {
   title: string;
   accounts: Awaited<ReturnType<typeof listFinancialAccounts>>;
   kind: "BANK" | "CARD";
+  allAccounts: Awaited<ReturnType<typeof listFinancialAccounts>>;
 }) {
   async function removeAccount(id: string) {
     "use server";
@@ -57,6 +59,7 @@ function FinancialAccountTable({
               <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
                 <th className="py-2 pr-3">별칭</th>
                 <th className="py-2 pr-3">{kind === "BANK" ? "은행 / 계좌번호" : "카드사 / 번호"}</th>
+                {kind === "CARD" && <th className="py-2 pr-3">연결된 통장</th>}
                 <th className="py-2 pr-3">비고</th>
                 <th className="py-2 pr-3">상태</th>
                 <th className="py-2 pr-3 text-right">관리</th>
@@ -78,6 +81,11 @@ function FinancialAccountTable({
                       ? [a.bankName, a.accountNumber].filter(Boolean).join(" / ") || "-"
                       : [a.cardCompany, a.cardNumberMasked].filter(Boolean).join(" / ") || "-"}
                   </td>
+                  {kind === "CARD" && (
+                    <td className="py-2 pr-3 text-brand-600">
+                      {allAccounts.find((b) => b.id === a.linkedBankAccountId)?.name ?? "-"}
+                    </td>
+                  )}
                   <td className="py-2 pr-3 text-brand-500">{a.memo ?? "-"}</td>
                   <td className="py-2 pr-3">
                     {a.isActive ? (

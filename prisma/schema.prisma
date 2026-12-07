@@ -92,6 +92,9 @@ model FinancialAccount {
   cardNumberMasked     String? // 카드번호 뒷자리 일부만 (CARD). 전체 번호는 저장하지 않습니다.
   isActive             Boolean               @default(true)
   isDefault            Boolean               @default(false) // 유형(통장/카드)별 기본값. 결의서 등에서 자동 선택됩니다.
+  linkedBankAccountId  String? // 체크카드가 실제로 출금되는 통장 (CARD에서만 사용)
+  linkedBankAccount    FinancialAccount?     @relation("CardBankLink", fields: [linkedBankAccountId], references: [id])
+  linkedCards          FinancialAccount[]    @relation("CardBankLink")
   memo                 String?
   entries              LedgerEntry[]
   importedTransactions ImportedTransaction[]
@@ -100,6 +103,7 @@ model FinancialAccount {
 
   @@unique([organizationId, accountNumber])
   @@index([organizationId, type])
+  @@index([linkedBankAccountId])
 }
 
 /// 거래처 (지급처/납부자 등). 결의서 작성 시 입력한 이름으로 단체별로 자동 등록되며,
@@ -140,6 +144,9 @@ model LedgerEntry {
   approverName       String? // 승인자
   attachmentNote     String? // 증빙 첨부 메모
   memo               String?
+  bankFeeEntryId     String?              @unique // 계좌이체 시 분리 입력한 은행수수료 결의서
+  bankFeeEntry       LedgerEntry?         @relation("BankFeeLink", fields: [bankFeeEntryId], references: [id])
+  feeForEntry        LedgerEntry?         @relation("BankFeeLink")
   attachments        Attachment[]
   importedFrom       ImportedTransaction?
   createdAt          DateTime             @default(now())

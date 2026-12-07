@@ -28,6 +28,8 @@ type Defaults = {
   approverName?: string | null;
   attachmentNote?: string | null;
   memo?: string | null;
+  bankFeeAmount?: number | null;
+  bankFeeAccountId?: string | null;
 };
 
 export default function VoucherForm({
@@ -147,6 +149,38 @@ export default function VoucherForm({
           className="input"
         />
       </Field>
+
+      {typeLabel === "지출" && (
+        <div className="rounded-md border border-brand-100 bg-brand-50/40 p-4">
+          <p className="mb-3 text-xs font-semibold text-brand-500">
+            계좌이체 시 은행수수료가 발생했다면 입력하세요. 별도의 지출 결의서로 자동 분리되어
+            기록되며, 나중에 이 화면에서 금액을 수정하거나 지울 수 있습니다.
+          </p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="은행수수료 (원)">
+              <input
+                type="number"
+                name="bankFeeAmount"
+                min={0}
+                step={1}
+                defaultValue={defaults?.bankFeeAmount ?? ""}
+                placeholder="0"
+                className="input"
+              />
+            </Field>
+            <Field label="수수료 계정과목">
+              <select name="bankFeeAccountId" defaultValue={defaults?.bankFeeAccountId ?? ""} className="input">
+                <option value="">선택 안 함</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    [{a.code}] {a.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        </div>
+      )}
 
       <Field label="증빙 첨부 메모">
         <input
