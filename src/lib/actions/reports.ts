@@ -10,11 +10,21 @@ export type StatementFilter = {
   financialAccountId?: string;
 };
 
+export type StatementEntryRow = {
+  id: string;
+  voucherNo: string;
+  date: string;
+  description: string;
+  counterpartyName: string | null;
+  amount: number;
+};
+
 export type AccountLine = {
   accountId: string;
   code: string;
   name: string;
   amount: number;
+  entries: StatementEntryRow[];
 };
 
 export type Statement = {
@@ -58,7 +68,8 @@ export async function buildStatement(filter: StatementFilter): Promise<Statement
 
   const entries = await prisma.ledgerEntry.findMany({
     where,
-    include: { account: true },
+    include: { account: true, counterparty: true },
+    orderBy: [{ date: "asc" }],
   });
 
   const incomeMap = new Map<string, AccountLine>();
@@ -66,15 +77,25 @@ export async function buildStatement(filter: StatementFilter): Promise<Statement
 
   for (const entry of entries) {
     const map = entry.type === "INCOME" ? incomeMap : expenseMap;
+    const entryRow: StatementEntryRow = {
+      id: entry.id,
+      voucherNo: entry.voucherNo,
+      date: entry.date.toISOString(),
+      description: entry.description,
+      counterpartyName: entry.counterparty?.name ?? null,
+      amount: entry.amount,
+    };
     const existing = map.get(entry.accountId);
     if (existing) {
       existing.amount += entry.amount;
+      existing.entries.push(entryRow);
     } else {
       map.set(entry.accountId, {
         accountId: entry.accountId,
         code: entry.account.code,
         name: entry.account.name,
         amount: entry.amount,
+        entries: [entryRow],
       });
     }
   }
