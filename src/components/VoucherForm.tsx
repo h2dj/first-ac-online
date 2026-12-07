@@ -1,6 +1,6 @@
-import { financialAccountLabel, PAYMENT_METHOD_LABEL, todayInputValue, toDateInputValue } from "@/lib/utils";
+import { todayInputValue, toDateInputValue } from "@/lib/utils";
 import { PrimaryButton, SecondaryButton } from "@/components/ui";
-import { PAYMENT_METHODS } from "@/types";
+import PaymentFields from "@/components/PaymentFields";
 
 type AccountOption = { id: string; code: string; name: string };
 type ProjectOption = { id: string; name: string };
@@ -12,6 +12,7 @@ type FinancialAccountOption = {
   accountNumber: string | null;
   cardCompany: string | null;
   cardNumberMasked: string | null;
+  isDefault: boolean;
 };
 
 type Defaults = {
@@ -110,26 +111,12 @@ export default function VoucherForm({
           />
         </Field>
 
-        <Field label="결제 수단">
-          <select name="paymentMethod" defaultValue={defaults?.paymentMethod ?? "TRANSFER"} className="input">
-            {PAYMENT_METHODS.map((m) => (
-              <option key={m} value={m}>
-                {PAYMENT_METHOD_LABEL[m]}
-              </option>
-            ))}
-          </select>
-        </Field>
-
-        <Field label="통장/카드">
-          <select name="financialAccountId" defaultValue={defaults?.financialAccountId ?? ""} className="input">
-            <option value="">(미지정)</option>
-            {financialAccounts.map((fa) => (
-              <option key={fa.id} value={fa.id}>
-                {financialAccountLabel(fa)}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <PaymentFields
+          financialAccounts={financialAccounts}
+          initialPaymentMethod={defaults?.paymentMethod ?? "TRANSFER"}
+          initialFinancialAccountId={defaults?.financialAccountId ?? ""}
+          autoApplyDefault={defaults === undefined}
+        />
 
         <Field label="결의자(작성자)">
           <input

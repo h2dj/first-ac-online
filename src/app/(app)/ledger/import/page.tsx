@@ -102,6 +102,7 @@ export default async function BankImportPage({
   const activeFinancialAccounts = financialAccounts.filter((fa) => fa.isActive);
   const incomeAccounts = activeAccounts.filter((a) => a.type === "INCOME");
   const expenseAccounts = activeAccounts.filter((a) => a.type === "EXPENSE");
+  const defaultBankAccountId = activeFinancialAccounts.find((fa) => fa.type === "BANK" && fa.isDefault)?.id ?? "";
 
   const isFiltered = Boolean(sp.counterparty || sp.memo || sp.amountMin || sp.amountMax);
   const hasRowWithoutMemo = pending.some((row) => !(row.memo ?? "").trim());
@@ -453,7 +454,7 @@ export default async function BankImportPage({
                             </select>
                             <select
                               name="financialAccountId"
-                              defaultValue={row.financialAccountId ?? ""}
+                              defaultValue={row.financialAccountId ?? defaultBankAccountId}
                               className="input py-1 text-xs"
                             >
                               <option value="">(통장/카드 미지정)</option>

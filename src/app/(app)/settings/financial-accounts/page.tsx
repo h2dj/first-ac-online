@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { listFinancialAccounts, deleteFinancialAccount } from "@/lib/actions/financialAccounts";
+import { listFinancialAccounts, deleteFinancialAccount, setDefaultFinancialAccount } from "@/lib/actions/financialAccounts";
 import { requireAdmin } from "@/lib/auth/session";
 import { Card, EmptyState, PageHeader, PrimaryButton } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
@@ -14,7 +14,7 @@ export default async function FinancialAccountsSettingsPage() {
     <div>
       <PageHeader
         title="통장/카드 관리"
-        description="단체 명의의 통장과 카드를 등록해 두면 결의서·원장·은행거래 가져오기에서 선택/연동할 수 있습니다."
+        description="단체 명의의 통장과 카드를 등록해 두면 결의서·원장·은행거래 가져오기에서 선택/연동할 수 있습니다. 통장/카드 각각 처음 등록한 것이 자동으로 기본값이 되어 결의서 작성 시 자동 선택되며, 아래 '기본으로 지정'으로 언제든 바꿀 수 있습니다."
         action={<PrimaryButton href="/settings/financial-accounts/new">+ 새 통장/카드 등록</PrimaryButton>}
       />
 
@@ -40,6 +40,11 @@ function FinancialAccountTable({
     await deleteFinancialAccount(id);
   }
 
+  async function makeDefault(id: string) {
+    "use server";
+    await setDefaultFinancialAccount(id);
+  }
+
   return (
     <Card>
       <h2 className="mb-3 text-base font-semibold text-brand-900">{title}</h2>
@@ -60,7 +65,14 @@ function FinancialAccountTable({
             <tbody>
               {accounts.map((a) => (
                 <tr key={a.id} className="border-b border-brand-50 last:border-0">
-                  <td className="py-2 pr-3 text-brand-800">{a.name}</td>
+                  <td className="py-2 pr-3 text-brand-800">
+                    {a.name}
+                    {a.isDefault && (
+                      <span className="ml-1.5 rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-medium text-brand-700">
+                        기본
+                      </span>
+                    )}
+                  </td>
                   <td className="py-2 pr-3 text-brand-600">
                     {kind === "BANK"
                       ? [a.bankName, a.accountNumber].filter(Boolean).join(" / ") || "-"
@@ -76,6 +88,13 @@ function FinancialAccountTable({
                   </td>
                   <td className="py-2 pr-3">
                     <div className="flex justify-end gap-2">
+                      {!a.isDefault && a.isActive && (
+                        <form action={makeDefault.bind(null, a.id)}>
+                          <button type="submit" className="text-xs font-medium text-brand-600 hover:underline">
+                            기본으로 지정
+                          </button>
+                        </form>
+                      )}
                       <Link
                         href={`/settings/financial-accounts/${a.id}/edit`}
                         className="text-xs font-medium text-brand-600 hover:underline"
