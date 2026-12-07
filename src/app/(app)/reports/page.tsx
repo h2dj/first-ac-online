@@ -5,6 +5,7 @@ import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
 import { getOrganization } from "@/lib/actions/organization";
 import { Card, PageHeader, PrimaryButton, StatCard } from "@/components/ui";
 import PrintButton from "@/components/PrintButton";
+import StatementSections from "@/components/StatementSections";
 import { financialAccountLabel, formatDate, formatWon } from "@/lib/utils";
 
 type SearchParams = {
@@ -138,8 +139,12 @@ export default async function ReportsPage({
           </p>
         </div>
 
-        <StatementSection title="Ⅰ. 수입" lines={statement.incomeLines} total={statement.totalIncome} />
-        <StatementSection title="Ⅱ. 지출" lines={statement.expenseLines} total={statement.totalExpense} />
+        <StatementSections
+          incomeLines={statement.incomeLines}
+          expenseLines={statement.expenseLines}
+          totalIncome={statement.totalIncome}
+          totalExpense={statement.totalExpense}
+        />
 
         <div className="mt-6 flex items-center justify-between rounded-lg bg-brand-50 px-4 py-3">
           <span className="text-sm font-semibold text-brand-800">수지 차액 (수입 - 지출)</span>
@@ -148,52 +153,6 @@ export default async function ReportsPage({
           </span>
         </div>
       </Card>
-    </div>
-  );
-}
-
-function StatementSection({
-  title,
-  lines,
-  total,
-}: {
-  title: string;
-  lines: { accountId: string; code: string; name: string; amount: number }[];
-  total: number;
-}) {
-  return (
-    <div className="mb-6">
-      <h3 className="mb-2 text-sm font-bold text-brand-900">{title}</h3>
-      {lines.length === 0 ? (
-        <p className="rounded-md border border-dashed border-brand-200 px-3 py-4 text-center text-xs text-brand-400">
-          해당 기간의 내역이 없습니다.
-        </p>
-      ) : (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
-              <th className="py-1.5 pr-3">계정과목</th>
-              <th className="py-1.5 pr-3 text-right">금액</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((line) => (
-              <tr key={line.accountId} className="border-b border-brand-50 last:border-0">
-                <td className="py-1.5 pr-3 text-brand-700">
-                  [{line.code}] {line.name}
-                </td>
-                <td className="py-1.5 pr-3 text-right text-brand-900">{formatWon(line.amount)}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="border-t border-brand-200">
-              <td className="py-2 pr-3 text-sm font-semibold text-brand-900">소계</td>
-              <td className="py-2 pr-3 text-right text-sm font-bold text-brand-900">{formatWon(total)}</td>
-            </tr>
-          </tfoot>
-        </table>
-      )}
     </div>
   );
 }
