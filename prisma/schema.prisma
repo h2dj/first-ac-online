@@ -68,14 +68,28 @@ model Project {
   managerName    String? // 담당자
   startDate      DateTime?
   endDate        DateTime?
-  budget         Int? // 예산 (원)
   status         String        @default("ACTIVE") // "PLANNED" | "ACTIVE" | "CLOSED"
   entries        LedgerEntry[]
+  yearBudgets    ProjectYearBudget[]
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
   @@unique([organizationId, code])
   @@index([organizationId])
+}
+
+/// 사업의 연도별 예산. 여러 해에 걸친 사업도 해마다 예산을 따로 설정/집행 비교할 수 있도록 합니다.
+model ProjectYearBudget {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  year      Int
+  budget    Int // 해당 연도 예산 (원)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([projectId, year])
+  @@index([projectId])
 }
 
 /// 단체 명의의 통장(계좌) 또는 카드. 원장/결의서와 연동해 어느 계좌·카드로

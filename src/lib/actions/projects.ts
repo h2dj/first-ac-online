@@ -11,13 +11,17 @@ export async function listProjects() {
 
   return prisma.project.findMany({
     where: { organizationId: user.organizationId ?? "" },
+    include: { yearBudgets: true },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
   });
 }
 
 export async function getProject(id: string) {
   const user = await requireUser();
-  const project = await prisma.project.findUnique({ where: { id } });
+  const project = await prisma.project.findUnique({
+    where: { id },
+    include: { yearBudgets: { orderBy: { year: "asc" } } },
+  });
   if (!project || project.organizationId !== user.organizationId) return null;
   return project;
 }
@@ -25,6 +29,25 @@ export async function getProject(id: string) {
 function emptyToNull(value: FormDataEntryValue | null): string | null {
   const str = String(value ?? "").trim();
   return str === "" ? null : str;
+}
+
+/** "연도별 예산" 입력 필드(budgetYear[] / budgetAmount[] 병렬 배열)를 파싱합니다. 같은 연도가 중복되면 마지막 값이 적용됩니다. */
+function parseYearBudgets(formData: FormData): { year: number; budget: number }[] {
+  const years = formData.getAll("budgetYear");
+  const amounts = formData.getAll("budgetAmount");
+  const byYear = new Map<number, number>();
+
+  for (let i = 0; i < years.length; i++) {
+    const year = Number(String(years[i]).trim());
+    const amountRaw = String(amounts[i] ?? "").replace(/,/g, "").trim();
+    if (!Number.isInteger(year) || year < 1900 || year > 2999) continue;
+    if (amountRaw === "") continue;
+    const budget = Number(amountRaw);
+    if (!Number.isFinite(budget) || budget < 0) continue;
+    byYear.set(year, Math.round(budget));
+  }
+
+  return [...byYear.entries()].map(([year, budget]) => ({ year, budget }));
 }
 
 export async function createProject(formData: FormData) {
@@ -35,7 +58,7 @@ export async function createProject(formData: FormData) {
 
   const startDateRaw = String(formData.get("startDate") ?? "").trim();
   const endDateRaw = String(formData.get("endDate") ?? "").trim();
-  const budgetRaw = String(formData.get("budget") ?? "").trim();
+  const yearBudgets = parseYearBudgets(formData);
 
   await prisma.project.create({
     data: {
@@ -46,8 +69,8 @@ export async function createProject(formData: FormData) {
       managerName: emptyToNull(formData.get("managerName")),
       startDate: startDateRaw ? new Date(startDateRaw) : null,
       endDate: endDateRaw ? new Date(endDateRaw) : null,
-      budget: budgetRaw ? Number(budgetRaw.replace(/,/g, "")) : null,
       status: (String(formData.get("status") ?? "ACTIVE") as ProjectStatus),
+      yearBudgets: { create: yearBudgets },
     },
   });
 
@@ -72,21 +95,24 @@ export async function updateProject(id: string, formData: FormData) {
 
   const startDateRaw = String(formData.get("startDate") ?? "").trim();
   const endDateRaw = String(formData.get("endDate") ?? "").trim();
-  const budgetRaw = String(formData.get("budget") ?? "").trim();
+  const yearBudgets = parseYearBudgets(formData);
 
-  await prisma.project.update({
-    where: { id },
-    data: {
-      name,
-      code: emptyToNull(formData.get("code")),
-      description: emptyToNull(formData.get("description")),
-      managerName: emptyToNull(formData.get("managerName")),
-      startDate: startDateRaw ? new Date(startDateRaw) : null,
-      endDate: endDateRaw ? new Date(endDateRaw) : null,
-      budget: budgetRaw ? Number(budgetRaw.replace(/,/g, "")) : null,
-      status: (String(formData.get("status") ?? "ACTIVE") as ProjectStatus),
-    },
-  });
+  await prisma.$transaction([
+    prisma.projectYearBudget.deleteMany({ where: { projectId: id } }),
+    prisma.project.update({
+      where: { id },
+      data: {
+        name,
+        code: emptyToNull(formData.get("code")),
+        description: emptyToNull(formData.get("description")),
+        managerName: emptyToNull(formData.get("managerName")),
+        startDate: startDateRaw ? new Date(startDateRaw) : null,
+        endDate: endDateRaw ? new Date(endDateRaw) : null,
+        status: (String(formData.get("status") ?? "ACTIVE") as ProjectStatus),
+        yearBudgets: { create: yearBudgets },
+      },
+    }),
+  ]);
 
   revalidatePath("/projects");
   revalidatePath(`/projects/${id}`);
@@ -125,4 +151,46 @@ export async function getProjectSummary(id: string) {
     totalIncome: incomeAgg._sum.amount ?? 0,
     totalExpense: expenseAgg._sum.amount ?? 0,
   };
+}
+
+export type ProjectYearlySummary = {
+  year: number;
+  budget: number | null;
+  totalIncome: number;
+  totalExpense: number;
+};
+
+/** 사업의 연도별 예산 대비 수입/지출 집계 (달력 연도 기준) */
+export async function getProjectYearlySummary(id: string): Promise<ProjectYearlySummary[]> {
+  const user = await requireUser();
+  await requireOwnProject(id, user.organizationId);
+
+  const [entries, yearBudgets] = await Promise.all([
+    prisma.ledgerEntry.findMany({
+      where: { projectId: id },
+      select: { type: true, amount: true, date: true },
+    }),
+    prisma.projectYearBudget.findMany({ where: { projectId: id } }),
+  ]);
+
+  const totalsByYear = new Map<number, { totalIncome: number; totalExpense: number }>();
+  for (const entry of entries) {
+    const year = entry.date.getFullYear();
+    const totals = totalsByYear.get(year) ?? { totalIncome: 0, totalExpense: 0 };
+    if (entry.type === "INCOME") totals.totalIncome += entry.amount;
+    else totals.totalExpense += entry.amount;
+    totalsByYear.set(year, totals);
+  }
+
+  const budgetByYear = new Map(yearBudgets.map((b) => [b.year, b.budget]));
+  const years = new Set<number>([...totalsByYear.keys(), ...budgetByYear.keys()]);
+
+  return [...years]
+    .sort((a, b) => a - b)
+    .map((year) => ({
+      year,
+      budget: budgetByYear.get(year) ?? null,
+      totalIncome: totalsByYear.get(year)?.totalIncome ?? 0,
+      totalExpense: totalsByYear.get(year)?.totalExpense ?? 0,
+    }));
 }

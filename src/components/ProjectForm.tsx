@@ -1,4 +1,5 @@
 import { PrimaryButton, SecondaryButton } from "@/components/ui";
+import ProjectYearBudgetsField from "@/components/ProjectYearBudgetsField";
 import { PROJECT_STATUS_LABEL, toDateInputValue } from "@/lib/utils";
 import { PROJECT_STATUSES } from "@/types";
 
@@ -9,7 +10,7 @@ type Defaults = {
   managerName?: string | null;
   startDate?: Date | string | null;
   endDate?: Date | string | null;
-  budget?: number | null;
+  yearBudgets?: { year: number; budget: number }[];
   status?: string;
 };
 
@@ -67,14 +68,13 @@ export default function ProjectForm({
           />
         </Field>
 
-        <Field label="예산 (원)">
-          <input type="number" name="budget" min={0} step={1} defaultValue={defaults?.budget ?? ""} className="input" />
-        </Field>
       </div>
 
       <Field label="사업 설명">
         <textarea name="description" defaultValue={defaults?.description ?? ""} rows={3} className="input" />
       </Field>
+
+      <ProjectYearBudgetsField defaults={defaults?.yearBudgets ?? []} />
 
       <div className="flex gap-2 pt-2">
         <PrimaryButton type="submit">{submitLabel}</PrimaryButton>
