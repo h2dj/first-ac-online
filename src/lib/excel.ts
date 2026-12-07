@@ -121,7 +121,9 @@ export async function buildStatementWorkbookBuffer(statement: Statement, orgName
   sheet.mergeCells("A2:C2");
   const periodLabel = `대상 기간: ${statement.from ?? "처음"} ~ ${statement.to ?? "현재"}${
     statement.projectName ? ` · 사업: ${statement.projectName}` : ""
-  }${statement.counterpartyName ? ` · 거래처: ${statement.counterpartyName}` : ""}`;
+  }${statement.counterpartyName ? ` · 거래처: ${statement.counterpartyName}` : ""}${
+    statement.financialAccountName ? ` · 통장/카드: ${statement.financialAccountName}` : ""
+  }`;
   sheet.getCell("A2").value = periodLabel;
   sheet.getCell("A2").font = { italic: true, color: { argb: "FF666666" } };
 

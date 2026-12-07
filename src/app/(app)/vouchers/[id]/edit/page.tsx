@@ -51,6 +51,8 @@ export default async function EditVoucherPage({ params }: { params: Promise<{ id
             approverName: entry.approverName,
             attachmentNote: entry.attachmentNote,
             memo: entry.memo,
+            bankFeeAmount: entry.bankFeeEntry?.amount ?? null,
+            bankFeeAccountId: entry.bankFeeEntry?.accountId ?? null,
           }}
         />
       </Card>

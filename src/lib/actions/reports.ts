@@ -1,11 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
+import { resolveFinancialAccountFilterIds } from "@/lib/actions/financialAccounts";
 
 export type StatementFilter = {
   from?: string;
   to?: string;
   projectId?: string;
   counterpartyId?: string;
+  financialAccountId?: string;
 };
 
 export type AccountLine = {
@@ -20,6 +22,7 @@ export type Statement = {
   to?: string;
   projectName?: string;
   counterpartyName?: string;
+  financialAccountName?: string;
   incomeLines: AccountLine[];
   expenseLines: AccountLine[];
   totalIncome: number;
@@ -47,6 +50,11 @@ export async function buildStatement(filter: StatementFilter): Promise<Statement
 
   if (filter.projectId) where.projectId = filter.projectId;
   if (filter.counterpartyId) where.counterpartyId = filter.counterpartyId;
+  if (filter.financialAccountId) {
+    // 통장을 선택하면, 그 통장에 연결된 체크카드로 쓴 지출도 함께 집계합니다.
+    const ids = await resolveFinancialAccountFilterIds(organizationId, filter.financialAccountId);
+    where.financialAccountId = ids.length > 1 ? { in: ids } : filter.financialAccountId;
+  }
 
   const entries = await prisma.ledgerEntry.findMany({
     where,
@@ -91,11 +99,18 @@ export async function buildStatement(filter: StatementFilter): Promise<Statement
     if (counterparty && counterparty.organizationId === organizationId) counterpartyName = counterparty.name;
   }
 
+  let financialAccountName: string | undefined;
+  if (filter.financialAccountId) {
+    const financialAccount = await prisma.financialAccount.findUnique({ where: { id: filter.financialAccountId } });
+    if (financialAccount && financialAccount.organizationId === organizationId) financialAccountName = financialAccount.name;
+  }
+
   return {
     from: filter.from,
     to: filter.to,
     projectName,
     counterpartyName,
+    financialAccountName,
     incomeLines,
     expenseLines,
     totalIncome,

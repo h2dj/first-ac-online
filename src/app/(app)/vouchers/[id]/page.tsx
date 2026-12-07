@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLedgerEntry, deleteLedgerEntry, deleteAttachment } from "@/lib/actions/ledger";
 import { getOrganization } from "@/lib/actions/organization";
@@ -36,6 +37,16 @@ export default async function VoucherViewPage({ params }: { params: Promise<{ id
         }
       />
 
+      {entry.feeForEntry && (
+        <div className="no-print mx-auto mb-4 max-w-3xl rounded-md bg-brand-50 px-4 py-3 text-sm text-brand-700">
+          이 결의서는{" "}
+          <Link href={`/vouchers/${entry.feeForEntry.id}`} className="underline">
+            {entry.feeForEntry.voucherNo}
+          </Link>{" "}
+          결의서에서 분리된 은행수수료입니다. 수정은 원래 결의서에서 할 수 있습니다.
+        </div>
+      )}
+
       <Card className="print-area mx-auto max-w-3xl">
         <div className="mb-6 border-b border-brand-100 pb-4 text-center">
           <p className="text-sm text-brand-500">{org.name}</p>
@@ -55,6 +66,9 @@ export default async function VoucherViewPage({ params }: { params: Promise<{ id
           <Row label="결제 수단" value={PAYMENT_METHOD_LABEL[entry.paymentMethod] ?? entry.paymentMethod} />
           <Row label="통장/카드" value={financialAccountLabel(entry.financialAccount)} />
           <Row label="거래처/지급처" value={entry.counterparty?.name ?? "-"} />
+          {entry.bankFeeEntry && (
+            <Row label="은행수수료" value={`${formatWon(entry.bankFeeEntry.amount)} (분리 기록됨)`} />
+          )}
           <Row label="증빙" value={entry.attachmentNote ?? "-"} />
           <Row label="결의자" value={entry.drafterName ?? "-"} />
           <Row label="승인자" value={entry.approverName ?? "-"} />
