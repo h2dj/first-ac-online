@@ -26,7 +26,7 @@ export default async function ProjectsPage() {
                   <th className="py-2 pr-3">코드</th>
                   <th className="py-2 pr-3">담당자</th>
                   <th className="py-2 pr-3">기간</th>
-                  <th className="py-2 pr-3 text-right">예산</th>
+                  <th className="py-2 pr-3 text-right">예산 (연도합계)</th>
                   <th className="py-2 pr-3">상태</th>
                   <th className="py-2 pr-3"></th>
                 </tr>
@@ -45,7 +45,9 @@ export default async function ProjectsPage() {
                       {p.startDate ? formatDate(p.startDate) : "-"} ~ {p.endDate ? formatDate(p.endDate) : "-"}
                     </td>
                     <td className="py-2 pr-3 text-right text-brand-700">
-                      {p.budget != null ? formatWon(p.budget) : "-"}
+                      {p.yearBudgets.length > 0
+                        ? formatWon(p.yearBudgets.reduce((sum, b) => sum + b.budget, 0))
+                        : "-"}
                     </td>
                     <td className="py-2 pr-3">
                       <ProjectStatusBadge status={p.status} />

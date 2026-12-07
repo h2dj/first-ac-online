@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { getProject, getProjectSummary, deleteProject } from "@/lib/actions/projects";
+import { getProject, getProjectSummary, getProjectYearlySummary, deleteProject } from "@/lib/actions/projects";
 import { listLedgerEntries } from "@/lib/actions/ledger";
 import { Badge, Card, EmptyState, PageHeader, PrimaryButton, ProjectStatusBadge, SecondaryButton, StatCard } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
@@ -11,14 +11,13 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const project = await getProject(id);
   if (!project) notFound();
 
-  const [summary, entries] = await Promise.all([
+  const [summary, yearlySummary, entries] = await Promise.all([
     getProjectSummary(id),
+    getProjectYearlySummary(id),
     listLedgerEntries({ projectId: id }),
   ]);
 
   const balance = summary.totalIncome - summary.totalExpense;
-  const budgetUsedRatio =
-    project.budget && project.budget > 0 ? Math.round((summary.totalExpense / project.budget) * 100) : null;
 
   async function removeProject() {
     "use server";
@@ -51,16 +50,49 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="사업 예산" value={project.budget != null ? formatWon(project.budget) : "미설정"} />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard label="사업 수입 합계" value={formatWon(summary.totalIncome)} tone="positive" />
         <StatCard label="사업 지출 합계" value={formatWon(summary.totalExpense)} tone="negative" />
-        <StatCard
-          label="잔액"
-          value={formatWon(balance)}
-          tone={balance >= 0 ? "positive" : "negative"}
-          hint={budgetUsedRatio != null ? `예산 집행률 ${budgetUsedRatio}%` : undefined}
-        />
+        <StatCard label="잔액" value={formatWon(balance)} tone={balance >= 0 ? "positive" : "negative"} />
+      </div>
+
+      <div className="mt-6">
+        <Card>
+          <h2 className="mb-4 text-base font-semibold text-brand-900">연도별 예산 및 집행 현황</h2>
+          {yearlySummary.length === 0 ? (
+            <EmptyState message="등록된 연도별 예산/집행 내역이 없습니다." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
+                    <th className="py-2 pr-3">연도</th>
+                    <th className="py-2 pr-3 text-right">예산</th>
+                    <th className="py-2 pr-3 text-right">수입</th>
+                    <th className="py-2 pr-3 text-right">지출</th>
+                    <th className="py-2 pr-3 text-right">예산 집행률</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {yearlySummary.map((y) => {
+                    const ratio = y.budget && y.budget > 0 ? Math.round((y.totalExpense / y.budget) * 100) : null;
+                    return (
+                      <tr key={y.year} className="border-b border-brand-50 last:border-0">
+                        <td className="py-2 pr-3 font-medium text-brand-800">{y.year}년</td>
+                        <td className="py-2 pr-3 text-right text-brand-700">
+                          {y.budget != null ? formatWon(y.budget) : "미설정"}
+                        </td>
+                        <td className="py-2 pr-3 text-right text-brand-700">{formatWon(y.totalIncome)}</td>
+                        <td className="py-2 pr-3 text-right text-rose-600">{formatWon(y.totalExpense)}</td>
+                        <td className="py-2 pr-3 text-right text-brand-700">{ratio != null ? `${ratio}%` : "-"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
       </div>
 
       <div className="mt-6">
