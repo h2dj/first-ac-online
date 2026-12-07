@@ -33,6 +33,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         description={project.description ?? undefined}
         action={
           <div className="flex gap-2">
+            <SecondaryButton href={`/reports?projectId=${id}`}>결산서 보기</SecondaryButton>
             <SecondaryButton href={`/projects/${id}/edit`}>수정</SecondaryButton>
             <DeleteButton action={removeProject} confirmMessage="이 사업을 삭제하시겠습니까?" />
             <PrimaryButton href="/projects">목록으로</PrimaryButton>

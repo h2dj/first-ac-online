@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { buildStatement } from "@/lib/actions/reports";
 import { listProjects } from "@/lib/actions/projects";
 import { listCounterparties } from "@/lib/actions/counterparties";
@@ -15,6 +16,25 @@ type SearchParams = {
   counterpartyId?: string;
   financialAccountId?: string;
 };
+
+function ymd(y: number, m: number, d: number): string {
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+/** "올해/작년/분기/반기" 간편 기간 선택지를 계산합니다 (달력 연도 기준). */
+function buildQuickPeriods(): { label: string; from: string; to: string }[] {
+  const year = new Date().getFullYear();
+  return [
+    { label: "올해", from: ymd(year, 1, 1), to: ymd(year, 12, 31) },
+    { label: "작년", from: ymd(year - 1, 1, 1), to: ymd(year - 1, 12, 31) },
+    { label: "1분기", from: ymd(year, 1, 1), to: ymd(year, 3, 31) },
+    { label: "2분기", from: ymd(year, 4, 1), to: ymd(year, 6, 30) },
+    { label: "3분기", from: ymd(year, 7, 1), to: ymd(year, 9, 30) },
+    { label: "4분기", from: ymd(year, 10, 1), to: ymd(year, 12, 31) },
+    { label: "상반기", from: ymd(year, 1, 1), to: ymd(year, 6, 30) },
+    { label: "하반기", from: ymd(year, 7, 1), to: ymd(year, 12, 31) },
+  ];
+}
 
 export default async function ReportsPage({
   searchParams,
@@ -36,6 +56,16 @@ export default async function ReportsPage({
     getOrganization(),
   ]);
   const activeFinancialAccounts = financialAccounts.filter((fa) => fa.isActive);
+
+  const quickPeriods = buildQuickPeriods().map((period) => {
+    const params = new URLSearchParams();
+    params.set("from", period.from);
+    params.set("to", period.to);
+    if (sp.projectId) params.set("projectId", sp.projectId);
+    if (sp.counterpartyId) params.set("counterpartyId", sp.counterpartyId);
+    if (sp.financialAccountId) params.set("financialAccountId", sp.financialAccountId);
+    return { ...period, href: `/reports?${params.toString()}`, active: sp.from === period.from && sp.to === period.to };
+  });
 
   const periodLabel =
     statement.from || statement.to
@@ -69,6 +99,21 @@ export default async function ReportsPage({
       />
 
       <Card className="no-print mb-6">
+        <div className="mb-4 flex flex-wrap gap-1.5">
+          {quickPeriods.map((period) => (
+            <Link
+              key={period.label}
+              href={period.href}
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                period.active
+                  ? "border-brand-600 bg-brand-600 text-white"
+                  : "border-brand-200 text-brand-700 hover:bg-brand-50"
+              }`}
+            >
+              {period.label}
+            </Link>
+          ))}
+        </div>
         <form method="GET" className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-brand-600">시작일</span>
