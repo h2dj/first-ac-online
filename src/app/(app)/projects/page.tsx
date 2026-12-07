@@ -28,6 +28,7 @@ export default async function ProjectsPage() {
                   <th className="py-2 pr-3">기간</th>
                   <th className="py-2 pr-3 text-right">예산</th>
                   <th className="py-2 pr-3">상태</th>
+                  <th className="py-2 pr-3"></th>
                 </tr>
               </thead>
               <tbody>
@@ -48,6 +49,11 @@ export default async function ProjectsPage() {
                     </td>
                     <td className="py-2 pr-3">
                       <ProjectStatusBadge status={p.status} />
+                    </td>
+                    <td className="py-2 pr-3 text-right">
+                      <Link href={`/reports?projectId=${p.id}`} className="text-xs font-medium text-brand-600 hover:underline">
+                        결산서 보기
+                      </Link>
                     </td>
                   </tr>
                 ))}
