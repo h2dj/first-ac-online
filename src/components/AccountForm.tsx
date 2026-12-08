@@ -1,11 +1,12 @@
 import { PrimaryButton, SecondaryButton } from "@/components/ui";
-import { ACCOUNT_TYPE_LABEL } from "@/lib/utils";
-import { ACCOUNT_TYPES } from "@/types";
+import AccountHierarchyFields from "@/components/AccountHierarchyFields";
+import type { ParentOption } from "@/lib/accountHierarchy";
 
 type Defaults = {
   code?: string;
   name?: string;
   type?: string;
+  parentId?: string | null;
   description?: string | null;
   sortOrder?: number;
   isActive?: boolean;
@@ -14,12 +15,14 @@ type Defaults = {
 export default function AccountForm({
   action,
   defaults,
+  parentOptions,
   submitLabel,
   cancelHref,
   showActiveToggle,
 }: {
   action: (formData: FormData) => void;
   defaults?: Defaults;
+  parentOptions: ParentOption[];
   submitLabel: string;
   cancelHref: string;
   showActiveToggle?: boolean;
@@ -33,15 +36,11 @@ export default function AccountForm({
         <Field label="계정명" required>
           <input type="text" name="name" defaultValue={defaults?.name ?? ""} required className="input" />
         </Field>
-        <Field label="구분" required>
-          <select name="type" defaultValue={defaults?.type ?? "INCOME"} className="input">
-            {ACCOUNT_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {ACCOUNT_TYPE_LABEL[t]}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <AccountHierarchyFields
+          parentOptions={parentOptions}
+          defaultParentId={defaults?.parentId}
+          defaultType={defaults?.type}
+        />
         <Field label="정렬 순서">
           <input type="number" name="sortOrder" defaultValue={defaults?.sortOrder ?? 0} className="input" />
         </Field>

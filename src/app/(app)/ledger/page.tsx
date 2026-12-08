@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listLedgerEntries, ledgerTotals, type LedgerFilter } from "@/lib/actions/ledger";
 import { listAccounts } from "@/lib/actions/accounts";
+import { sortAccountsForDisplay } from "@/lib/accountHierarchy";
 import { listProjects } from "@/lib/actions/projects";
 import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
 import { listCounterparties } from "@/lib/actions/counterparties";
@@ -44,6 +45,8 @@ export default async function LedgerPage({
     listFinancialAccounts(),
     listCounterparties(),
   ]);
+
+  const sortedAccounts = sortAccountsForDisplay(accounts);
 
   const exportParams = new URLSearchParams();
   if (filter.type) exportParams.set("type", filter.type);
@@ -102,9 +105,9 @@ export default async function LedgerPage({
             <span className="mb-1 block text-xs font-medium text-brand-600">계정과목</span>
             <select name="accountId" defaultValue={sp.accountId ?? ""} className="input">
               <option value="">전체</option>
-              {accounts.map((a) => (
+              {sortedAccounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  [{a.code}] {a.name}
+                  {"　".repeat(a.depth)}[{a.code}] {a.name}
                 </option>
               ))}
             </select>

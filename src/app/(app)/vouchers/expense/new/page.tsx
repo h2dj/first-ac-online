@@ -1,4 +1,5 @@
 import { listAccounts } from "@/lib/actions/accounts";
+import { accountOptionsFor } from "@/lib/accountHierarchy";
 import { listProjects } from "@/lib/actions/projects";
 import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
 import { createLedgerEntry } from "@/lib/actions/ledger";
@@ -11,7 +12,7 @@ export default async function NewExpenseVoucherPage() {
     listProjects(),
     listFinancialAccounts(),
   ]);
-  const expenseAccounts = accounts.filter((a) => a.type === "EXPENSE" && a.isActive);
+  const expenseAccounts = accountOptionsFor(accounts, "EXPENSE");
   const activeFinancialAccounts = financialAccounts.filter((fa) => fa.isActive);
 
   const createExpense = createLedgerEntry.bind(null, "EXPENSE");
