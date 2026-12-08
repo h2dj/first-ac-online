@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { AccountType } from "@/types";
+import { AccountLevel, AccountType } from "@/types";
 import { requireAdmin, requireUser } from "@/lib/auth/session";
 
 export async function listAccounts() {
@@ -23,21 +23,72 @@ async function requireOwnAccount(id: string, organizationId: string | null) {
   return account;
 }
 
+function nextLevel(level: string): AccountLevel {
+  if (level === "HANG") return "MOK";
+  if (level === "MOK") return "SEMOK";
+  throw new Error("세목 아래에는 하위 계정과목을 추가할 수 없습니다.");
+}
+
+/**
+ * 상위 계정과목 선택값을 검증하고, 그로부터 파생되는 level/type을 돌려줍니다.
+ * (관은 상위 계정과목의 type을 그대로 물려받고, level은 한 단계 아래로 내려갑니다.)
+ * excludeId를 주면 그 계정과목 자신 및 그 하위 계정과목은 상위로 선택할 수 없습니다(순환 방지).
+ */
+async function resolveParent(
+  organizationId: string,
+  parentIdRaw: string | null,
+  fallbackType: AccountType,
+  excludeId?: string
+): Promise<{ parentId: string | null; level: AccountLevel; type: AccountType }> {
+  if (!parentIdRaw) {
+    return { parentId: null, level: "HANG", type: fallbackType };
+  }
+
+  const parent = await prisma.account.findUnique({ where: { id: parentIdRaw } });
+  if (!parent || parent.organizationId !== organizationId) {
+    throw new Error("상위 계정과목을 찾을 수 없습니다.");
+  }
+
+  if (excludeId) {
+    if (parent.id === excludeId) {
+      throw new Error("계정과목 자신을 상위 계정과목으로 지정할 수 없습니다.");
+    }
+    let cursor: { id: string; parentId: string | null } | null = parent;
+    while (cursor?.parentId) {
+      if (cursor.parentId === excludeId) {
+        throw new Error("하위 계정과목을 상위 계정과목으로 지정할 수 없습니다.");
+      }
+      cursor = await prisma.account.findUnique({ where: { id: cursor.parentId }, select: { id: true, parentId: true } });
+    }
+  }
+
+  return { parentId: parent.id, level: nextLevel(parent.level), type: parent.type as AccountType };
+}
+
+function emptyToNull(value: FormDataEntryValue | null): string | null {
+  const str = String(value ?? "").trim();
+  return str === "" ? null : str;
+}
+
 export async function createAccount(formData: FormData) {
   const admin = await requireAdmin();
+  const organizationId = admin.organizationId as string;
 
   const code = String(formData.get("code") ?? "").trim();
   const name = String(formData.get("name") ?? "").trim();
-  const type = String(formData.get("type") ?? "INCOME") as AccountType;
+  const formType = String(formData.get("type") ?? "INCOME") as AccountType;
   const description = String(formData.get("description") ?? "").trim() || null;
   const sortOrder = Number(formData.get("sortOrder") ?? 0) || 0;
+  const parentIdRaw = emptyToNull(formData.get("parentId"));
 
   if (!code || !name) {
     throw new Error("계정코드와 계정명은 필수입니다.");
   }
 
+  const { parentId, level, type } = await resolveParent(organizationId, parentIdRaw, formType);
+
   await prisma.account.create({
-    data: { organizationId: admin.organizationId as string, code, name, type, description, sortOrder },
+    data: { organizationId, code, name, type, level, parentId, description, sortOrder },
   });
 
   revalidatePath("/settings/accounts");
@@ -46,18 +97,29 @@ export async function createAccount(formData: FormData) {
 
 export async function updateAccount(id: string, formData: FormData) {
   const admin = await requireAdmin();
-  await requireOwnAccount(id, admin.organizationId);
+  const organizationId = admin.organizationId as string;
+  const existing = await requireOwnAccount(id, organizationId);
 
   const code = String(formData.get("code") ?? "").trim();
   const name = String(formData.get("name") ?? "").trim();
-  const type = String(formData.get("type") ?? "INCOME") as AccountType;
+  const formType = String(formData.get("type") ?? "INCOME") as AccountType;
   const description = String(formData.get("description") ?? "").trim() || null;
   const sortOrder = Number(formData.get("sortOrder") ?? 0) || 0;
   const isActive = formData.get("isActive") === "on";
+  const parentIdRaw = emptyToNull(formData.get("parentId"));
+
+  if (parentIdRaw !== existing.parentId) {
+    const childCount = await prisma.account.count({ where: { parentId: id } });
+    if (childCount > 0) {
+      throw new Error("하위 계정과목이 있는 계정과목은 상위 계정과목을 변경할 수 없습니다. 먼저 하위 계정과목을 정리하세요.");
+    }
+  }
+
+  const { parentId, level, type } = await resolveParent(organizationId, parentIdRaw, formType, id);
 
   await prisma.account.update({
     where: { id },
-    data: { code, name, type, description, sortOrder, isActive },
+    data: { code, name, type, level, parentId, description, sortOrder, isActive },
   });
 
   revalidatePath("/settings/accounts");
@@ -67,6 +129,11 @@ export async function updateAccount(id: string, formData: FormData) {
 export async function deleteAccount(id: string) {
   const admin = await requireAdmin();
   await requireOwnAccount(id, admin.organizationId);
+
+  const childCount = await prisma.account.count({ where: { parentId: id } });
+  if (childCount > 0) {
+    throw new Error("하위 계정과목이 있는 계정과목은 삭제할 수 없습니다. 먼저 하위 계정과목을 삭제하세요.");
+  }
 
   const inUse = await prisma.ledgerEntry.count({ where: { accountId: id } });
   if (inUse > 0) {

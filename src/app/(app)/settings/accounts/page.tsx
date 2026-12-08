@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { listAccounts, deleteAccount } from "@/lib/actions/accounts";
+import { sortAccountsForDisplay } from "@/lib/accountHierarchy";
 import { requireAdmin } from "@/lib/auth/session";
 import { Card, EmptyState, PageHeader, PrimaryButton } from "@/components/ui";
+import { ACCOUNT_LEVEL_LABEL } from "@/lib/utils";
 import DeleteButton from "@/components/DeleteButton";
 
 export default async function AccountsSettingsPage() {
   await requireAdmin();
   const accounts = await listAccounts();
-  const incomeAccounts = accounts.filter((a) => a.type === "INCOME");
-  const expenseAccounts = accounts.filter((a) => a.type === "EXPENSE");
+  const incomeAccounts = sortAccountsForDisplay(accounts.filter((a) => a.type === "INCOME"));
+  const expenseAccounts = sortAccountsForDisplay(accounts.filter((a) => a.type === "EXPENSE"));
 
   return (
     <div>
@@ -31,7 +33,7 @@ function AccountTable({
   accounts,
 }: {
   title: string;
-  accounts: Awaited<ReturnType<typeof listAccounts>>;
+  accounts: ReturnType<typeof sortAccountsForDisplay<Awaited<ReturnType<typeof listAccounts>>[number]>>;
 }) {
   async function removeAccount(id: string) {
     "use server";
@@ -48,6 +50,7 @@ function AccountTable({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
+                <th className="py-2 pr-3">레벨</th>
                 <th className="py-2 pr-3">코드</th>
                 <th className="py-2 pr-3">계정명</th>
                 <th className="py-2 pr-3">설명</th>
@@ -58,8 +61,11 @@ function AccountTable({
             <tbody>
               {accounts.map((a) => (
                 <tr key={a.id} className="border-b border-brand-50 last:border-0">
+                  <td className="py-2 pr-3 text-xs text-brand-400">{ACCOUNT_LEVEL_LABEL[a.level]}</td>
                   <td className="py-2 pr-3 font-mono text-xs text-brand-600">{a.code}</td>
-                  <td className="py-2 pr-3 text-brand-800">{a.name}</td>
+                  <td className="py-2 pr-3 text-brand-800">
+                    <span style={{ paddingLeft: `${a.depth * 1.25}rem` }}>{a.name}</span>
+                  </td>
                   <td className="py-2 pr-3 text-brand-500">{a.description ?? "-"}</td>
                   <td className="py-2 pr-3">
                     {a.isActive ? (
@@ -70,6 +76,14 @@ function AccountTable({
                   </td>
                   <td className="py-2 pr-3">
                     <div className="flex justify-end gap-2">
+                      {a.level !== "SEMOK" && (
+                        <Link
+                          href={`/settings/accounts/new?parentId=${a.id}`}
+                          className="text-xs font-medium text-brand-600 hover:underline"
+                        >
+                          + 하위 추가
+                        </Link>
+                      )}
                       <Link
                         href={`/settings/accounts/${a.id}/edit`}
                         className="text-xs font-medium text-brand-600 hover:underline"

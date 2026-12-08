@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { getLedgerEntry, updateLedgerEntry } from "@/lib/actions/ledger";
 import { listAccounts } from "@/lib/actions/accounts";
+import { accountOptionsFor } from "@/lib/accountHierarchy";
+import type { AccountType } from "@/types";
 import { listProjects } from "@/lib/actions/projects";
 import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
 import VoucherForm from "@/components/VoucherForm";
@@ -17,9 +19,7 @@ export default async function EditVoucherPage({ params }: { params: Promise<{ id
 
   if (!entry) notFound();
 
-  const typeAccounts = accounts.filter(
-    (a) => a.type === entry.type && (a.isActive || a.id === entry.accountId)
-  );
+  const typeAccounts = accountOptionsFor(accounts, entry.type as AccountType, entry.accountId);
   const availableFinancialAccounts = financialAccounts.filter(
     (fa) => fa.isActive || fa.id === entry.financialAccountId
   );

@@ -47,6 +47,12 @@ export const ACCOUNT_TYPE_LABEL: Record<string, string> = {
   EXPENSE: "지출",
 };
 
+export const ACCOUNT_LEVEL_LABEL: Record<string, string> = {
+  HANG: "항",
+  MOK: "목",
+  SEMOK: "세목",
+};
+
 export const PROJECT_STATUS_LABEL: Record<string, string> = {
   PLANNED: "예정",
   ACTIVE: "진행중",

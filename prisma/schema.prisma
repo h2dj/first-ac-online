@@ -38,14 +38,19 @@ model Organization {
   updatedAt             DateTime              @updatedAt
 }
 
-/// 계정과목 (단체별로 독립적인 목록)
+/// 계정과목 (단체별로 독립적인 목록). 관(수입/지출)-항-목-세목 4단계 계층을 가집니다.
+/// 관은 type 필드로 표현되고, 항/목/세목은 level + parent 자기참조로 표현됩니다.
 model Account {
   id             String        @id @default(cuid())
   organizationId String
   organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   code           String // 계정코드 (예: 411). 단체 안에서만 고유합니다.
   name           String // 계정명 (예: 후원금)
-  type           String // "INCOME" | "EXPENSE"
+  type           String // "INCOME" | "EXPENSE" (관)
+  level          String        @default("HANG") // "HANG"(항) | "MOK"(목) | "SEMOK"(세목)
+  parentId       String?
+  parent         Account?      @relation("AccountHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children       Account[]     @relation("AccountHierarchy")
   description    String?
   isActive       Boolean       @default(true)
   sortOrder      Int           @default(0)
@@ -55,6 +60,7 @@ model Account {
 
   @@unique([organizationId, code])
   @@index([organizationId, type, sortOrder])
+  @@index([parentId])
 }
 
 /// 사업/프로젝트 (단체별로 독립적인 목록)

@@ -9,6 +9,7 @@ import {
   type PendingImportSort,
 } from "@/lib/actions/bankImport";
 import { listAccounts } from "@/lib/actions/accounts";
+import { accountOptionsFor } from "@/lib/accountHierarchy";
 import { listProjects } from "@/lib/actions/projects";
 import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
 import { Badge, Card, EmptyState, PageHeader, PrimaryButton } from "@/components/ui";
@@ -98,10 +99,9 @@ export default async function BankImportPage({
     listFinancialAccounts(),
   ]);
 
-  const activeAccounts = accounts.filter((a) => a.isActive);
   const activeFinancialAccounts = financialAccounts.filter((fa) => fa.isActive);
-  const incomeAccounts = activeAccounts.filter((a) => a.type === "INCOME");
-  const expenseAccounts = activeAccounts.filter((a) => a.type === "EXPENSE");
+  const incomeAccounts = accountOptionsFor(accounts, "INCOME");
+  const expenseAccounts = accountOptionsFor(accounts, "EXPENSE");
   const defaultBankAccountId = activeFinancialAccounts.find((fa) => fa.type === "BANK" && fa.isDefault)?.id ?? "";
 
   const isFiltered = Boolean(sp.counterparty || sp.memo || sp.amountMin || sp.amountMax);
@@ -261,7 +261,7 @@ export default async function BankImportPage({
                   <optgroup label="수입">
                     {incomeAccounts.map((a) => (
                       <option key={a.id} value={a.id}>
-                        [{a.code}] {a.name}
+                        {a.label}
                       </option>
                     ))}
                   </optgroup>
@@ -270,7 +270,7 @@ export default async function BankImportPage({
                   <optgroup label="지출">
                     {expenseAccounts.map((a) => (
                       <option key={a.id} value={a.id}>
-                        [{a.code}] {a.name}
+                        {a.label}
                       </option>
                     ))}
                   </optgroup>
@@ -375,7 +375,7 @@ export default async function BankImportPage({
               </thead>
               <tbody>
                 {pending.map((row) => {
-                  const matchingAccounts = activeAccounts.filter((a) => a.type === row.type);
+                  const matchingAccounts = row.type === "INCOME" ? incomeAccounts : expenseAccounts;
                   const financialAccountOptions = activeFinancialAccounts.some(
                     (fa) => fa.id === row.financialAccountId
                   )
@@ -429,7 +429,7 @@ export default async function BankImportPage({
                               </option>
                               {matchingAccounts.map((a) => (
                                 <option key={a.id} value={a.id}>
-                                  [{a.code}] {a.name}
+                                  {a.label}
                                 </option>
                               ))}
                             </select>

@@ -2,7 +2,7 @@ import { todayInputValue, toDateInputValue } from "@/lib/utils";
 import { PrimaryButton, SecondaryButton } from "@/components/ui";
 import PaymentFields from "@/components/PaymentFields";
 
-type AccountOption = { id: string; code: string; name: string };
+type AccountOption = { id: string; code: string; name: string; label: string };
 type ProjectOption = { id: string; name: string };
 type FinancialAccountOption = {
   id: string;
@@ -73,7 +73,7 @@ export default function VoucherForm({
             </option>
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
-                [{a.code}] {a.name}
+                {a.label}
               </option>
             ))}
           </select>
@@ -173,7 +173,7 @@ export default function VoucherForm({
                 <option value="">선택 안 함</option>
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
-                    [{a.code}] {a.name}
+                    {a.label}
                   </option>
                 ))}
               </select>

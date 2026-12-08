@@ -5,6 +5,10 @@ export type ProjectStatus = "PLANNED" | "ACTIVE" | "CLOSED";
 export type PaymentMethod = "CASH" | "TRANSFER" | "CARD" | "OTHER";
 
 export const ACCOUNT_TYPES: AccountType[] = ["INCOME", "EXPENSE"];
+
+// 계정과목 계층: 관(수입/지출, type 필드로 표현) - 항 - 목 - 세목
+export type AccountLevel = "HANG" | "MOK" | "SEMOK";
+export const ACCOUNT_LEVELS: AccountLevel[] = ["HANG", "MOK", "SEMOK"];
 export const PROJECT_STATUSES: ProjectStatus[] = ["PLANNED", "ACTIVE", "CLOSED"];
 export const PAYMENT_METHODS: PaymentMethod[] = ["CASH", "TRANSFER", "CARD", "OTHER"];
 
