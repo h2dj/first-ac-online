@@ -8,6 +8,13 @@ import { Card, PageHeader, PrimaryButton, StatCard } from "@/components/ui";
 import PrintButton from "@/components/PrintButton";
 import StatementSections from "@/components/StatementSections";
 import { financialAccountLabel, formatDate, formatWon } from "@/lib/utils";
+import {
+  currentFiscalYearStartYear,
+  fiscalHalfRange,
+  fiscalQuarterRange,
+  fiscalYearRange,
+  type FiscalYearConfig,
+} from "@/lib/fiscalYear";
 
 type SearchParams = {
   from?: string;
@@ -17,22 +24,17 @@ type SearchParams = {
   financialAccountId?: string;
 };
 
-function ymd(y: number, m: number, d: number): string {
-  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-}
-
-/** "올해/작년/분기/반기" 간편 기간 선택지를 계산합니다 (달력 연도 기준). */
-function buildQuickPeriods(): { label: string; from: string; to: string }[] {
-  const year = new Date().getFullYear();
+/** "올해/작년/분기/반기" 간편 기간 선택지를 회계연도(시작월/일) 기준으로 계산합니다. */
+function buildQuickPeriods(config: FiscalYearConfig, currentFYStartYear: number): { label: string; from: string; to: string }[] {
   return [
-    { label: "올해", from: ymd(year, 1, 1), to: ymd(year, 12, 31) },
-    { label: "작년", from: ymd(year - 1, 1, 1), to: ymd(year - 1, 12, 31) },
-    { label: "1분기", from: ymd(year, 1, 1), to: ymd(year, 3, 31) },
-    { label: "2분기", from: ymd(year, 4, 1), to: ymd(year, 6, 30) },
-    { label: "3분기", from: ymd(year, 7, 1), to: ymd(year, 9, 30) },
-    { label: "4분기", from: ymd(year, 10, 1), to: ymd(year, 12, 31) },
-    { label: "상반기", from: ymd(year, 1, 1), to: ymd(year, 6, 30) },
-    { label: "하반기", from: ymd(year, 7, 1), to: ymd(year, 12, 31) },
+    { label: "올해", ...fiscalYearRange(config, currentFYStartYear) },
+    { label: "작년", ...fiscalYearRange(config, currentFYStartYear - 1) },
+    { label: "1분기", ...fiscalQuarterRange(config, currentFYStartYear, 1) },
+    { label: "2분기", ...fiscalQuarterRange(config, currentFYStartYear, 2) },
+    { label: "3분기", ...fiscalQuarterRange(config, currentFYStartYear, 3) },
+    { label: "4분기", ...fiscalQuarterRange(config, currentFYStartYear, 4) },
+    { label: "상반기", ...fiscalHalfRange(config, currentFYStartYear, 1) },
+    { label: "하반기", ...fiscalHalfRange(config, currentFYStartYear, 2) },
   ];
 }
 
@@ -42,10 +44,26 @@ export default async function ReportsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await searchParams;
-  const [statement, projects, counterparties, financialAccounts, org] = await Promise.all([
+  const org = await getOrganization();
+
+  const fiscalConfig: FiscalYearConfig = {
+    startMonth: org.fiscalYearStartMonth,
+    startDay: org.fiscalYearStartDay,
+  };
+  const currentFYStartYear = currentFiscalYearStartYear(fiscalConfig);
+
+  // from/to 파라미터 자체가 없는 첫 방문(즐겨찾기, 메뉴 클릭 등)이면 기본값으로
+  // 이번 회계연도를 보여줍니다. 사용자가 날짜 입력을 비워서 명시적으로 제출한
+  // 경우(전체 기간 조회)에는 그 선택을 그대로 존중합니다.
+  const hasExplicitDateParams = sp.from !== undefined || sp.to !== undefined;
+  const defaultRange = fiscalYearRange(fiscalConfig, currentFYStartYear);
+  const effectiveFrom = hasExplicitDateParams ? sp.from || undefined : defaultRange.from;
+  const effectiveTo = hasExplicitDateParams ? sp.to || undefined : defaultRange.to;
+
+  const [statement, projects, counterparties, financialAccounts] = await Promise.all([
     buildStatement({
-      from: sp.from || undefined,
-      to: sp.to || undefined,
+      from: effectiveFrom,
+      to: effectiveTo,
       projectId: sp.projectId || undefined,
       counterpartyId: sp.counterpartyId || undefined,
       financialAccountId: sp.financialAccountId || undefined,
@@ -53,18 +71,21 @@ export default async function ReportsPage({
     listProjects(),
     listCounterparties(),
     listFinancialAccounts(),
-    getOrganization(),
   ]);
   const activeFinancialAccounts = financialAccounts.filter((fa) => fa.isActive);
 
-  const quickPeriods = buildQuickPeriods().map((period) => {
+  const quickPeriods = buildQuickPeriods(fiscalConfig, currentFYStartYear).map((period) => {
     const params = new URLSearchParams();
     params.set("from", period.from);
     params.set("to", period.to);
     if (sp.projectId) params.set("projectId", sp.projectId);
     if (sp.counterpartyId) params.set("counterpartyId", sp.counterpartyId);
     if (sp.financialAccountId) params.set("financialAccountId", sp.financialAccountId);
-    return { ...period, href: `/reports?${params.toString()}`, active: sp.from === period.from && sp.to === period.to };
+    return {
+      ...period,
+      href: `/reports?${params.toString()}`,
+      active: effectiveFrom === period.from && effectiveTo === period.to,
+    };
   });
 
   const periodLabel =
@@ -73,8 +94,8 @@ export default async function ReportsPage({
       : "전체 기간";
 
   const exportParams = new URLSearchParams();
-  if (sp.from) exportParams.set("from", sp.from);
-  if (sp.to) exportParams.set("to", sp.to);
+  if (effectiveFrom) exportParams.set("from", effectiveFrom);
+  if (effectiveTo) exportParams.set("to", effectiveTo);
   if (sp.projectId) exportParams.set("projectId", sp.projectId);
   if (sp.counterpartyId) exportParams.set("counterpartyId", sp.counterpartyId);
   if (sp.financialAccountId) exportParams.set("financialAccountId", sp.financialAccountId);
@@ -117,11 +138,11 @@ export default async function ReportsPage({
         <form method="GET" className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-brand-600">시작일</span>
-            <input type="date" name="from" defaultValue={sp.from ?? ""} className="input" />
+            <input type="date" name="from" defaultValue={effectiveFrom ?? ""} className="input" />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-brand-600">종료일</span>
-            <input type="date" name="to" defaultValue={sp.to ?? ""} className="input" />
+            <input type="date" name="to" defaultValue={effectiveTo ?? ""} className="input" />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-brand-600">사업</span>
@@ -162,7 +183,7 @@ export default async function ReportsPage({
         </form>
       </Card>
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="no-print mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard label="수입 합계" value={formatWon(statement.totalIncome)} tone="positive" />
         <StatCard label="지출 합계" value={formatWon(statement.totalExpense)} tone="negative" />
         <StatCard

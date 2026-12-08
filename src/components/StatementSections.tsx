@@ -15,7 +15,7 @@ export default function StatementSections({
   totalIncome: number;
   totalExpense: number;
 }) {
-  const [hideCode, setHideCode] = useState(false);
+  const [hideCode, setHideCode] = useState(true);
   const [selected, setSelected] = useState<{ line: AccountLine; typeLabel: string } | null>(null);
 
   return (
