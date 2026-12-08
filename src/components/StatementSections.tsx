@@ -146,19 +146,31 @@ function Section({
             {lines.map((line) => {
               const pct = total > 0 ? (line.amount / total) * 100 : 0;
               return (
-                <tr key={line.accountId} className="border-b border-brand-50 last:border-0">
+                <tr
+                  key={line.accountId}
+                  className={`border-b border-brand-50 last:border-0 ${line.hasChildren ? "bg-brand-50/60" : ""}`}
+                >
                   <td className="py-1.5 pr-3">
                     <button
                       type="button"
                       onClick={() => onSelect(line)}
-                      className="text-left text-brand-700 hover:text-brand-900 hover:underline"
+                      className={`text-left hover:underline ${
+                        line.hasChildren ? "font-semibold text-brand-900" : "text-brand-700 hover:text-brand-900"
+                      }`}
+                      style={{ paddingLeft: `${line.depth * 1.25}rem` }}
                     >
                       {hideCode ? line.name : `[${line.code}] ${line.name}`}
                     </button>
                   </td>
-                  <td className="py-1.5 pr-3 text-right text-brand-900">
+                  <td
+                    className={`py-1.5 pr-3 text-right ${
+                      line.hasChildren ? "font-semibold text-brand-900" : "text-brand-900"
+                    }`}
+                  >
                     {formatWon(line.amount)}
-                    <span className="ml-1.5 text-xs text-brand-400">({pct.toFixed(1)}%)</span>
+                    <span className="ml-1.5 text-xs text-brand-400">
+                      ({pct.toFixed(1)}%{line.hasChildren ? " · 소계" : ""})
+                    </span>
                   </td>
                 </tr>
               );
@@ -166,7 +178,7 @@ function Section({
           </tbody>
           <tfoot>
             <tr className="border-t border-brand-200">
-              <td className="py-2 pr-3 text-sm font-semibold text-brand-900">소계</td>
+              <td className="py-2 pr-3 text-sm font-semibold text-brand-900">합계</td>
               <td className="py-2 pr-3 text-right text-sm font-bold text-brand-900">{formatWon(total)}</td>
             </tr>
           </tfoot>

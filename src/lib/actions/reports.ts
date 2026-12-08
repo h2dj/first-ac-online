@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
 import { resolveFinancialAccountFilterIds } from "@/lib/actions/financialAccounts";
+import { sortAccountsForDisplay } from "@/lib/accountHierarchy";
+import type { AccountType } from "@/types";
 
 export type StatementFilter = {
   from?: string;
@@ -19,10 +21,18 @@ export type StatementEntryRow = {
   amount: number;
 };
 
+/**
+ * 결산서 한 줄. 관(수입/지출)-항-목-세목 계층을 그대로 반영합니다.
+ * hasChildren이 true인 행은 "소계" 행으로, amount와 entries에 하위 전체(자신에게
+ * 직접 연결된 내역 포함)가 합산되어 있습니다.
+ */
 export type AccountLine = {
   accountId: string;
   code: string;
   name: string;
+  level: string;
+  depth: number;
+  hasChildren: boolean;
   amount: number;
   entries: StatementEntryRow[];
 };
@@ -72,11 +82,9 @@ export async function buildStatement(filter: StatementFilter): Promise<Statement
     orderBy: [{ date: "asc" }],
   });
 
-  const incomeMap = new Map<string, AccountLine>();
-  const expenseMap = new Map<string, AccountLine>();
-
+  // 계정과목에 직접 연결된 내역을 모읍니다 (관-항-목-세목 중 어느 레벨이든 가능).
+  const ownEntriesByAccountId = new Map<string, StatementEntryRow[]>();
   for (const entry of entries) {
-    const map = entry.type === "INCOME" ? incomeMap : expenseMap;
     const entryRow: StatementEntryRow = {
       id: entry.id,
       voucherNo: entry.voucherNo,
@@ -85,28 +93,64 @@ export async function buildStatement(filter: StatementFilter): Promise<Statement
       counterpartyName: entry.counterparty?.name ?? null,
       amount: entry.amount,
     };
-    const existing = map.get(entry.accountId);
-    if (existing) {
-      existing.amount += entry.amount;
-      existing.entries.push(entryRow);
-    } else {
-      map.set(entry.accountId, {
-        accountId: entry.accountId,
-        code: entry.account.code,
-        name: entry.account.name,
-        amount: entry.amount,
-        entries: [entryRow],
-      });
-    }
+    const list = ownEntriesByAccountId.get(entry.accountId) ?? [];
+    list.push(entryRow);
+    ownEntriesByAccountId.set(entry.accountId, list);
   }
 
-  const sortLines = (lines: AccountLine[]) => lines.sort((a, b) => a.code.localeCompare(b.code));
+  const allAccounts = await prisma.account.findMany({ where: { organizationId } });
+  const accountById = new Map(allAccounts.map((a) => [a.id, a]));
 
-  const incomeLines = sortLines(Array.from(incomeMap.values()));
-  const expenseLines = sortLines(Array.from(expenseMap.values()));
+  /** 거래가 있는 계정과목 + 그 모든 상위 계정과목(소계 표시를 위해)의 id 집합을 만듭니다. */
+  function collectIncludedIds(type: AccountType): Set<string> {
+    const included = new Set<string>();
+    for (const entry of entries) {
+      if (entry.type !== type) continue;
+      let cur: string | null = entry.accountId;
+      while (cur && !included.has(cur)) {
+        included.add(cur);
+        cur = accountById.get(cur)?.parentId ?? null;
+      }
+    }
+    return included;
+  }
 
-  const totalIncome = incomeLines.reduce((sum, l) => sum + l.amount, 0);
-  const totalExpense = expenseLines.reduce((sum, l) => sum + l.amount, 0);
+  /** 특정 계정과목의 id와 그 하위 전체(자손)의 id를 모읍니다. */
+  function subtreeIds(relevant: { id: string; parentId: string | null }[], rootId: string): string[] {
+    const childIds = relevant.filter((a) => a.parentId === rootId).map((a) => a.id);
+    return [rootId, ...childIds.flatMap((id) => subtreeIds(relevant, id))];
+  }
+
+  function buildLines(type: AccountType): AccountLine[] {
+    const includedIds = collectIncludedIds(type);
+    if (includedIds.size === 0) return [];
+
+    const relevant = allAccounts.filter((a) => a.type === type && includedIds.has(a.id));
+    const childParentIds = new Set(relevant.map((a) => a.parentId).filter((id): id is string => !!id));
+    const ordered = sortAccountsForDisplay(relevant);
+
+    return ordered.map((a) => {
+      const subtreeEntries = subtreeIds(relevant, a.id)
+        .flatMap((id) => ownEntriesByAccountId.get(id) ?? [])
+        .sort((x, y) => x.date.localeCompare(y.date));
+      return {
+        accountId: a.id,
+        code: a.code,
+        name: a.name,
+        level: a.level,
+        depth: a.depth,
+        hasChildren: childParentIds.has(a.id),
+        amount: subtreeEntries.reduce((sum, e) => sum + e.amount, 0),
+        entries: subtreeEntries,
+      };
+    });
+  }
+
+  const incomeLines = buildLines("INCOME");
+  const expenseLines = buildLines("EXPENSE");
+
+  const totalIncome = entries.filter((e) => e.type === "INCOME").reduce((sum, e) => sum + e.amount, 0);
+  const totalExpense = entries.filter((e) => e.type === "EXPENSE").reduce((sum, e) => sum + e.amount, 0);
 
   let projectName: string | undefined;
   if (filter.projectId) {
