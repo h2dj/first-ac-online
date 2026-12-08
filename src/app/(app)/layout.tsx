@@ -14,9 +14,9 @@ export default async function AppLayout({
   const org = await getOrganization();
 
   return (
-    <div className="flex h-screen w-full overflow-hidden">
+    <div className="print-reset-scroll flex h-screen w-full overflow-hidden">
       <Sidebar isAdmin={user.role === "ADMIN"} />
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="print-reset-scroll flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="no-print flex h-14 flex-shrink-0 items-center justify-between border-b border-brand-100 bg-white px-6">
           <p className="text-sm font-semibold text-brand-900">{org.name}</p>
           <div className="flex items-center gap-4">
@@ -34,7 +34,7 @@ export default async function AppLayout({
             </form>
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto px-6 py-6">{children}</main>
+        <main className="print-reset-scroll flex-1 overflow-y-auto px-6 py-6">{children}</main>
       </div>
     </div>
   );

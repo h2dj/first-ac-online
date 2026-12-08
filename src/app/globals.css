@@ -25,10 +25,27 @@ body {
   body {
     background: #fff;
   }
+  /* 화면에서는 스크롤 영역을 만들기 위해 뷰포트 높이로 고정하고 overflow를
+     숨기는데, 인쇄 시에는 그대로 두면 한 화면 높이를 넘는 내용이 잘려서
+     인쇄되지 않는다. 인쇄할 때는 원래 콘텐츠 높이만큼 자연스럽게 흐르도록
+     푼다. */
+  html,
+  body,
+  .print-reset-scroll {
+    height: auto !important;
+    overflow: visible !important;
+  }
   .print-area {
     padding: 0 !important;
     margin: 0 !important;
     box-shadow: none !important;
     border: none !important;
+  }
+  /* 표의 한 행이나 주요 블록이 페이지 경계에서 중간에 잘려 다음 페이지로
+     넘어가지 않도록 한다. */
+  .print-area tr,
+  .print-area thead,
+  .print-area tfoot {
+    break-inside: avoid;
   }
 }
