@@ -134,13 +134,23 @@ function levelsRemaining(level: AccountLevel): number {
   return 0;
 }
 
+export type MoveAccountResult = { ok: true } | { ok: false; error: string };
+
 /**
  * 드래그앤드롭으로 계정과목을 다른 상위/순서로 옮깁니다.
  * - newParentIdRaw가 null이면 최상위(항)로, 아니면 그 계정과목의 바로 하위로 옮깁니다.
  * - beforeSiblingId를 주면 그 형제 바로 앞에 삽입하고, null이면 맨 뒤에 추가합니다.
  * - 상위가 바뀌어 level이 바뀌면, 하위 트리 전체의 level도 함께 다시 계산합니다.
+ *
+ * 검증 실패는 throw 대신 { ok: false, error } 형태로 돌려줍니다. 프로덕션 빌드에서는
+ * 서버 액션이 던진 에러의 실제 메시지가 클라이언트로 전달되지 않고 알 수 없는
+ * 에러로 가려지므로, 사용자에게 보여줄 안내 문구는 반드시 반환값으로 전달해야 합니다.
  */
-export async function moveAccount(id: string, newParentIdRaw: string | null, beforeSiblingId: string | null) {
+export async function moveAccount(
+  id: string,
+  newParentIdRaw: string | null,
+  beforeSiblingId: string | null
+): Promise<MoveAccountResult> {
   const admin = await requireAdmin();
   const organizationId = admin.organizationId as string;
   const account = await requireOwnAccount(id, organizationId);
@@ -152,15 +162,18 @@ export async function moveAccount(id: string, newParentIdRaw: string | null, bef
 
   if (newParentIdRaw) {
     if (newParentIdRaw === id) {
-      throw new Error("계정과목 자신의 하위로 이동할 수 없습니다.");
+      return { ok: false, error: "계정과목 자신의 하위로 이동할 수 없습니다." };
     }
     const parent = allAccounts.find((a) => a.id === newParentIdRaw);
-    if (!parent) throw new Error("상위 계정과목을 찾을 수 없습니다.");
+    if (!parent) return { ok: false, error: "상위 계정과목을 찾을 수 없습니다." };
     if (parent.type !== account.type) {
-      throw new Error("다른 구분(수입/지출)의 계정과목 하위로 이동할 수 없습니다.");
+      return { ok: false, error: "다른 구분(수입/지출)의 계정과목 하위로 이동할 수 없습니다." };
     }
     if (descendantIds(allAccounts, id).has(parent.id)) {
-      throw new Error("하위 계정과목의 하위로 이동할 수 없습니다.");
+      return { ok: false, error: "하위 계정과목의 하위로 이동할 수 없습니다." };
+    }
+    if (parent.level === "SEMOK") {
+      return { ok: false, error: "세목 아래에는 하위 계정과목을 추가할 수 없습니다." };
     }
     newParentId = parent.id;
     newLevel = nextLevel(parent.level);
@@ -168,7 +181,10 @@ export async function moveAccount(id: string, newParentIdRaw: string | null, bef
 
   const maxDepth = subtreeMaxDepth(allAccounts, id);
   if (maxDepth > levelsRemaining(newLevel)) {
-    throw new Error("이동하면 세목보다 깊은 계층이 생겨 이동할 수 없습니다. 하위 계정과목을 먼저 정리한 뒤 이동하세요.");
+    return {
+      ok: false,
+      error: "이동하면 세목보다 깊은 계층이 생겨 이동할 수 없습니다. 하위 계정과목을 먼저 정리한 뒤 이동하세요.",
+    };
   }
 
   const siblings = allAccounts
@@ -199,6 +215,7 @@ export async function moveAccount(id: string, newParentIdRaw: string | null, bef
   ]);
 
   revalidatePath("/settings/accounts");
+  return { ok: true };
 }
 
 export async function deleteAccount(id: string) {

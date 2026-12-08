@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { deleteAccount, moveAccount } from "@/lib/actions/accounts";
@@ -23,25 +23,28 @@ export default function AccountTree({ accounts }: { accounts: AccountRow[] }) {
   const router = useRouter();
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, startTransition] = useTransition();
 
   const rows = sortAccountsForDisplay(accounts);
 
-  async function move(newParentId: string | null, beforeSiblingId: string | null) {
+  function move(newParentId: string | null, beforeSiblingId: string | null) {
     const id = draggedId;
     setDraggedId(null);
     setOverKey(null);
     if (!id || id === beforeSiblingId || id === newParentId) return;
 
-    setPending(true);
-    try {
-      await moveAccount(id, newParentId, beforeSiblingId);
+    // 폼이 아닌 이벤트 핸들러에서 서버 액션을 직접 호출하므로 트랜지션으로 감싼다.
+    // moveAccount는 검증 실패를 throw가 아니라 { ok: false, error } 로 돌려준다 —
+    // 프로덕션 빌드에서는 서버 액션이 던진 에러의 실제 메시지가 클라이언트로
+    // 전달되지 않고 알 수 없는 에러로 가려지기 때문.
+    startTransition(async () => {
+      const result = await moveAccount(id, newParentId, beforeSiblingId);
+      if (!result.ok) {
+        alert(result.error);
+        return;
+      }
       router.refresh();
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "이동에 실패했습니다.");
-    } finally {
-      setPending(false);
-    }
+    });
   }
 
   function renderGap(key: string, parentId: string | null, beforeSiblingId: string | null) {
@@ -58,7 +61,7 @@ export default function AccountTree({ accounts }: { accounts: AccountRow[] }) {
             onDragLeave={() => setOverKey((t) => (t === key ? null : t))}
             onDrop={(e) => {
               e.preventDefault();
-              void move(parentId, beforeSiblingId);
+              move(parentId, beforeSiblingId);
             }}
             className={`h-2 transition-colors ${isOver ? "bg-brand-400" : ""}`}
           />
@@ -104,7 +107,7 @@ export default function AccountTree({ accounts }: { accounts: AccountRow[] }) {
                   onDragLeave={() => setOverKey((t) => (t === `row:${a.id}` ? null : t))}
                   onDrop={(e) => {
                     e.preventDefault();
-                    void move(a.id, null);
+                    move(a.id, null);
                   }}
                   className={`border-b border-brand-50 last:border-0 ${
                     overKey === `row:${a.id}` ? "bg-brand-50 ring-1 ring-inset ring-brand-300" : ""
