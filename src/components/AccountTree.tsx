@@ -23,9 +23,31 @@ export default function AccountTree({ accounts }: { accounts: AccountRow[] }) {
   const router = useRouter();
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   const [pending, startTransition] = useTransition();
 
   const rows = sortAccountsForDisplay(accounts);
+  const childIds = new Set(accounts.map((a) => a.parentId).filter((id): id is string => !!id));
+  const parentById = new Map(accounts.map((a) => [a.id, a.parentId]));
+
+  function hasAncestorCollapsed(id: string): boolean {
+    let cur = parentById.get(id) ?? null;
+    while (cur) {
+      if (collapsedIds.has(cur)) return true;
+      cur = parentById.get(cur) ?? null;
+    }
+    return false;
+  }
+  const visibleRows = rows.filter((a) => !hasAncestorCollapsed(a.id));
+
+  function toggleCollapse(id: string) {
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   function move(newParentId: string | null, beforeSiblingId: string | null) {
     const id = draggedId;
@@ -77,7 +99,7 @@ export default function AccountTree({ accounts }: { accounts: AccountRow[] }) {
   return (
     <div className={pending ? "pointer-events-none opacity-50" : ""}>
       <p className="mb-2 text-xs text-brand-400">
-        ⠿ 핸들을 드래그해 순서를 바꾸거나, 다른 계정과목 위에 놓으면 그 하위로 이동합니다.
+        ⠿ 핸들을 드래그해 순서를 바꾸거나, 다른 계정과목 위에 놓으면 그 하위로 이동합니다. ▼/▶를 눌러 하위 계정과목을 접거나 펼 수 있습니다.
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -93,7 +115,7 @@ export default function AccountTree({ accounts }: { accounts: AccountRow[] }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((a) => (
+            {visibleRows.map((a) => (
               <Fragment key={a.id}>
                 {renderGap(`gap:${a.id}`, a.parentId, a.id)}
                 <tr
@@ -121,7 +143,25 @@ export default function AccountTree({ accounts }: { accounts: AccountRow[] }) {
                   <td className="py-2 pr-3 text-xs text-brand-400">{ACCOUNT_LEVEL_LABEL[a.level]}</td>
                   <td className="py-2 pr-3 font-mono text-xs text-brand-600">{a.code}</td>
                   <td className="py-2 pr-3 text-brand-800">
-                    <span style={{ paddingLeft: `${a.depth * 1.25}rem` }}>{a.name}</span>
+                    <span className="inline-flex items-center" style={{ paddingLeft: `${a.depth * 1.25}rem` }}>
+                      {childIds.has(a.id) ? (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleCollapse(a.id);
+                          }}
+                          className="mr-1 inline-flex w-4 shrink-0 items-center justify-center text-brand-400 hover:text-brand-700"
+                          aria-label={collapsedIds.has(a.id) ? "펼치기" : "접기"}
+                        >
+                          {collapsedIds.has(a.id) ? "▶" : "▼"}
+                        </button>
+                      ) : (
+                        <span className="mr-1 inline-block w-4 shrink-0" />
+                      )}
+                      {a.name}
+                    </span>
                   </td>
                   <td className="py-2 pr-3 text-brand-500">{a.description ?? "-"}</td>
                   <td className="py-2 pr-3">
