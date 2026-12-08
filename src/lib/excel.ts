@@ -154,7 +154,7 @@ function writeStatementSection(
   sheet: ExcelJS.Worksheet,
   startRow: number,
   title: string,
-  lines: { code: string; name: string; amount: number }[],
+  lines: { code: string; name: string; depth: number; hasChildren: boolean; amount: number }[],
   total: number
 ): number {
   let row = startRow;
@@ -177,15 +177,19 @@ function writeStatementSection(
     for (const line of lines) {
       const r = sheet.getRow(row);
       r.getCell(1).value = line.code;
-      r.getCell(2).value = line.name;
+      r.getCell(2).value = `${"　".repeat(line.depth)}${line.name}${line.hasChildren ? " (소계)" : ""}`;
       r.getCell(3).value = line.amount;
       r.getCell(3).numFmt = "#,##0";
+      if (line.hasChildren) {
+        r.getCell(2).font = { bold: true };
+        r.getCell(3).font = { bold: true };
+      }
       row += 1;
     }
   }
 
   const totalRow = sheet.getRow(row);
-  totalRow.getCell(2).value = "소계";
+  totalRow.getCell(2).value = "합계";
   totalRow.getCell(2).font = { bold: true };
   totalRow.getCell(3).value = total;
   totalRow.getCell(3).font = { bold: true };
