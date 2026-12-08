@@ -38,12 +38,16 @@ export default function AccountTree({ accounts }: { accounts: AccountRow[] }) {
     // 프로덕션 빌드에서는 서버 액션이 던진 에러의 실제 메시지가 클라이언트로
     // 전달되지 않고 알 수 없는 에러로 가려지기 때문.
     startTransition(async () => {
-      const result = await moveAccount(id, newParentId, beforeSiblingId);
-      if (!result.ok) {
-        alert(result.error);
-        return;
+      try {
+        const result = await moveAccount(id, newParentId, beforeSiblingId);
+        if (!result.ok) {
+          alert(result.error);
+          return;
+        }
+        router.refresh();
+      } catch {
+        alert("이동 중 오류가 발생했습니다. 새로고침 후 다시 시도하세요.");
       }
-      router.refresh();
     });
   }
 

@@ -153,69 +153,86 @@ export async function moveAccount(
 ): Promise<MoveAccountResult> {
   const admin = await requireAdmin();
   const organizationId = admin.organizationId as string;
-  const account = await requireOwnAccount(id, organizationId);
 
-  const allAccounts = await prisma.account.findMany({ where: { organizationId } });
-
-  let newParentId: string | null = null;
-  let newLevel: AccountLevel = "HANG";
-
-  if (newParentIdRaw) {
-    if (newParentIdRaw === id) {
-      return { ok: false, error: "계정과목 자신의 하위로 이동할 수 없습니다." };
+  // 검증/이동 로직에서 예상치 못한 오류가 나더라도(계정과목이 이미 삭제됨 등)
+  // throw 대신 항상 { ok: false, error } 로 돌려준다. 프로덕션 빌드에서는 서버
+  // 액션이 던진 에러가 클라이언트에 전달되지 않고 "서버 오류" 화면으로만
+  // 보이므로, 이동이 불가능한 경우는 반드시 반환값으로 안내해야 한다.
+  try {
+    const account = await prisma.account.findUnique({ where: { id } });
+    if (!account || account.organizationId !== organizationId) {
+      return { ok: false, error: "계정과목을 찾을 수 없습니다. 새로고침 후 다시 시도하세요." };
     }
-    const parent = allAccounts.find((a) => a.id === newParentIdRaw);
-    if (!parent) return { ok: false, error: "상위 계정과목을 찾을 수 없습니다." };
-    if (parent.type !== account.type) {
-      return { ok: false, error: "다른 구분(수입/지출)의 계정과목 하위로 이동할 수 없습니다." };
-    }
-    if (descendantIds(allAccounts, id).has(parent.id)) {
-      return { ok: false, error: "하위 계정과목의 하위로 이동할 수 없습니다." };
-    }
-    if (parent.level === "SEMOK") {
-      return { ok: false, error: "세목 아래에는 하위 계정과목을 추가할 수 없습니다." };
-    }
-    newParentId = parent.id;
-    newLevel = nextLevel(parent.level);
-  }
 
-  const maxDepth = subtreeMaxDepth(allAccounts, id);
-  if (maxDepth > levelsRemaining(newLevel)) {
-    return {
-      ok: false,
-      error: "이동하면 세목보다 깊은 계층이 생겨 이동할 수 없습니다. 하위 계정과목을 먼저 정리한 뒤 이동하세요.",
-    };
-  }
+    const allAccounts = await prisma.account.findMany({ where: { organizationId } });
 
-  const siblings = allAccounts
-    .filter((a) => a.parentId === newParentId && a.id !== id)
-    .sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code));
-  const insertAt = beforeSiblingId ? siblings.findIndex((s) => s.id === beforeSiblingId) : -1;
-  const orderedIds =
-    insertAt === -1
-      ? [...siblings.map((s) => s.id), id]
-      : [...siblings.slice(0, insertAt).map((s) => s.id), id, ...siblings.slice(insertAt).map((s) => s.id)];
+    let newParentId: string | null = null;
+    let newLevel: AccountLevel = "HANG";
 
-  const levelUpdates: { id: string; level: AccountLevel }[] = [];
-  if (newLevel !== account.level) {
-    const walk = (parentId: string, parentLevel: AccountLevel) => {
-      const level = nextLevel(parentLevel);
-      for (const child of allAccounts.filter((a) => a.parentId === parentId)) {
-        levelUpdates.push({ id: child.id, level });
-        walk(child.id, level);
+    if (newParentIdRaw) {
+      if (newParentIdRaw === id) {
+        return { ok: false, error: "계정과목 자신의 하위로 이동할 수 없습니다." };
       }
-    };
-    walk(id, newLevel);
+      const parent = allAccounts.find((a) => a.id === newParentIdRaw);
+      if (!parent) return { ok: false, error: "상위 계정과목을 찾을 수 없습니다. 새로고침 후 다시 시도하세요." };
+      if (parent.type !== account.type) {
+        return { ok: false, error: "다른 구분(수입/지출)의 계정과목 하위로 이동할 수 없습니다." };
+      }
+      if (descendantIds(allAccounts, id).has(parent.id)) {
+        return { ok: false, error: "하위 계정과목의 하위로 이동할 수 없습니다." };
+      }
+      if (parent.level === "SEMOK") {
+        return { ok: false, error: "세목 아래에는 하위 계정과목을 추가할 수 없습니다." };
+      }
+      newParentId = parent.id;
+      newLevel = nextLevel(parent.level);
+    }
+
+    const maxDepth = subtreeMaxDepth(allAccounts, id);
+    if (maxDepth > levelsRemaining(newLevel)) {
+      return {
+        ok: false,
+        error: "이동하면 세목보다 깊은 계층이 생겨 이동할 수 없습니다. 하위 계정과목을 먼저 정리한 뒤 이동하세요.",
+      };
+    }
+
+    const siblings = allAccounts
+      .filter((a) => a.parentId === newParentId && a.id !== id)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code));
+    const insertAt = beforeSiblingId ? siblings.findIndex((s) => s.id === beforeSiblingId) : -1;
+    const orderedIds =
+      insertAt === -1
+        ? [...siblings.map((s) => s.id), id]
+        : [...siblings.slice(0, insertAt).map((s) => s.id), id, ...siblings.slice(insertAt).map((s) => s.id)];
+
+    const levelUpdates: { id: string; level: AccountLevel }[] = [];
+    if (newLevel !== account.level) {
+      const walk = (parentId: string, parentLevel: AccountLevel) => {
+        const children = allAccounts.filter((a) => a.parentId === parentId);
+        if (children.length === 0) return;
+        // 위에서 maxDepth > levelsRemaining(newLevel) 를 이미 검증했으므로, 자식이
+        // 있는 경우에만 호출되는 이 지점에서는 parentLevel이 SEMOK일 수 없다.
+        const level = nextLevel(parentLevel);
+        for (const child of children) {
+          levelUpdates.push({ id: child.id, level });
+          walk(child.id, level);
+        }
+      };
+      walk(id, newLevel);
+    }
+
+    await prisma.$transaction([
+      prisma.account.update({ where: { id }, data: { parentId: newParentId, level: newLevel } }),
+      ...orderedIds.map((accId, idx) => prisma.account.update({ where: { id: accId }, data: { sortOrder: idx } })),
+      ...levelUpdates.map((u) => prisma.account.update({ where: { id: u.id }, data: { level: u.level } })),
+    ]);
+
+    revalidatePath("/settings/accounts");
+    return { ok: true };
+  } catch (err) {
+    console.error("moveAccount 실패:", err);
+    return { ok: false, error: "이동 중 오류가 발생했습니다. 새로고침 후 다시 시도하세요." };
   }
-
-  await prisma.$transaction([
-    prisma.account.update({ where: { id }, data: { parentId: newParentId, level: newLevel } }),
-    ...orderedIds.map((accId, idx) => prisma.account.update({ where: { id: accId }, data: { sortOrder: idx } })),
-    ...levelUpdates.map((u) => prisma.account.update({ where: { id: u.id }, data: { level: u.level } })),
-  ]);
-
-  revalidatePath("/settings/accounts");
-  return { ok: true };
 }
 
 export async function deleteAccount(id: string) {
