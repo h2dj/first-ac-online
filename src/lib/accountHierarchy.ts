@@ -68,6 +68,13 @@ export function parentCandidates(
   }));
 }
 
+/** rootId를 루트로 하는 하위 트리의 최대 깊이(자기 자신 0, 자식까지 있으면 1, 손자까지 있으면 2 ...). */
+export function subtreeMaxDepth(accounts: { id: string; parentId: string | null }[], rootId: string): number {
+  const children = accounts.filter((a) => a.parentId === rootId);
+  if (children.length === 0) return 0;
+  return 1 + Math.max(...children.map((c) => subtreeMaxDepth(accounts, c.id)));
+}
+
 export type AccountOption = { id: string; code: string; name: string; label: string };
 
 /**

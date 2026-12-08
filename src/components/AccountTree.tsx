@@ -1,0 +1,159 @@
+"use client";
+
+import { Fragment, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { deleteAccount, moveAccount } from "@/lib/actions/accounts";
+import { sortAccountsForDisplay } from "@/lib/accountHierarchy";
+import { ACCOUNT_LEVEL_LABEL } from "@/lib/utils";
+import DeleteButton from "@/components/DeleteButton";
+
+type AccountRow = {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  level: string;
+  parentId: string | null;
+  sortOrder: number;
+};
+
+export default function AccountTree({ accounts }: { accounts: AccountRow[] }) {
+  const router = useRouter();
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const rows = sortAccountsForDisplay(accounts);
+
+  async function move(newParentId: string | null, beforeSiblingId: string | null) {
+    const id = draggedId;
+    setDraggedId(null);
+    setOverKey(null);
+    if (!id || id === beforeSiblingId || id === newParentId) return;
+
+    setPending(true);
+    try {
+      await moveAccount(id, newParentId, beforeSiblingId);
+      router.refresh();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "이동에 실패했습니다.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function renderGap(key: string, parentId: string | null, beforeSiblingId: string | null) {
+    const isOver = overKey === key;
+    return (
+      <tr key={key}>
+        <td colSpan={6} className="p-0">
+          <div
+            onDragOver={(e) => {
+              if (!draggedId) return;
+              e.preventDefault();
+              setOverKey(key);
+            }}
+            onDragLeave={() => setOverKey((t) => (t === key ? null : t))}
+            onDrop={(e) => {
+              e.preventDefault();
+              void move(parentId, beforeSiblingId);
+            }}
+            className={`h-2 transition-colors ${isOver ? "bg-brand-400" : ""}`}
+          />
+        </td>
+      </tr>
+    );
+  }
+
+  return (
+    <div className={pending ? "pointer-events-none opacity-50" : ""}>
+      <p className="mb-2 text-xs text-brand-400">
+        ⠿ 핸들을 드래그해 순서를 바꾸거나, 다른 계정과목 위에 놓으면 그 하위로 이동합니다.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
+              <th className="py-2 pr-3 w-6"></th>
+              <th className="py-2 pr-3">레벨</th>
+              <th className="py-2 pr-3">코드</th>
+              <th className="py-2 pr-3">계정명</th>
+              <th className="py-2 pr-3">설명</th>
+              <th className="py-2 pr-3">상태</th>
+              <th className="py-2 pr-3 text-right">관리</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((a) => (
+              <Fragment key={a.id}>
+                {renderGap(`gap:${a.id}`, a.parentId, a.id)}
+                <tr
+                  draggable
+                  onDragStart={() => setDraggedId(a.id)}
+                  onDragEnd={() => {
+                    setDraggedId(null);
+                    setOverKey(null);
+                  }}
+                  onDragOver={(e) => {
+                    if (!draggedId || draggedId === a.id || a.level === "SEMOK") return;
+                    e.preventDefault();
+                    setOverKey(`row:${a.id}`);
+                  }}
+                  onDragLeave={() => setOverKey((t) => (t === `row:${a.id}` ? null : t))}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    void move(a.id, null);
+                  }}
+                  className={`border-b border-brand-50 last:border-0 ${
+                    overKey === `row:${a.id}` ? "bg-brand-50 ring-1 ring-inset ring-brand-300" : ""
+                  }`}
+                >
+                  <td className="cursor-grab py-2 pl-2 text-brand-300 active:cursor-grabbing">⠿</td>
+                  <td className="py-2 pr-3 text-xs text-brand-400">{ACCOUNT_LEVEL_LABEL[a.level]}</td>
+                  <td className="py-2 pr-3 font-mono text-xs text-brand-600">{a.code}</td>
+                  <td className="py-2 pr-3 text-brand-800">
+                    <span style={{ paddingLeft: `${a.depth * 1.25}rem` }}>{a.name}</span>
+                  </td>
+                  <td className="py-2 pr-3 text-brand-500">{a.description ?? "-"}</td>
+                  <td className="py-2 pr-3">
+                    {a.isActive ? (
+                      <span className="text-xs font-medium text-brand-600">사용함</span>
+                    ) : (
+                      <span className="text-xs font-medium text-brand-300">사용 안 함</span>
+                    )}
+                  </td>
+                  <td className="py-2 pr-3">
+                    <div className="flex justify-end gap-2">
+                      {a.level !== "SEMOK" && (
+                        <Link
+                          href={`/settings/accounts/new?parentId=${a.id}`}
+                          className="text-xs font-medium text-brand-600 hover:underline"
+                        >
+                          + 하위 추가
+                        </Link>
+                      )}
+                      <Link
+                        href={`/settings/accounts/${a.id}/edit`}
+                        className="text-xs font-medium text-brand-600 hover:underline"
+                      >
+                        수정
+                      </Link>
+                      <DeleteButton
+                        action={deleteAccount.bind(null, a.id)}
+                        confirmMessage={`'${a.name}' 계정과목을 삭제하시겠습니까?`}
+                        label="삭제"
+                      />
+                    </div>
+                  </td>
+                </tr>
+              </Fragment>
+            ))}
+            {renderGap("gap:end", null, null)}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

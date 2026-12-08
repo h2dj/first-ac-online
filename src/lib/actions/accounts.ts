@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { AccountLevel, AccountType } from "@/types";
 import { requireAdmin, requireUser } from "@/lib/auth/session";
+import { descendantIds, subtreeMaxDepth } from "@/lib/accountHierarchy";
 
 export async function listAccounts() {
   const user = await requireUser();
@@ -124,6 +125,80 @@ export async function updateAccount(id: string, formData: FormData) {
 
   revalidatePath("/settings/accounts");
   redirect("/settings/accounts");
+}
+
+/** level별로 더 내려갈 수 있는 단계 수 (세목이 가장 깊은 레벨이므로 0단계). */
+function levelsRemaining(level: AccountLevel): number {
+  if (level === "HANG") return 2;
+  if (level === "MOK") return 1;
+  return 0;
+}
+
+/**
+ * 드래그앤드롭으로 계정과목을 다른 상위/순서로 옮깁니다.
+ * - newParentIdRaw가 null이면 최상위(항)로, 아니면 그 계정과목의 바로 하위로 옮깁니다.
+ * - beforeSiblingId를 주면 그 형제 바로 앞에 삽입하고, null이면 맨 뒤에 추가합니다.
+ * - 상위가 바뀌어 level이 바뀌면, 하위 트리 전체의 level도 함께 다시 계산합니다.
+ */
+export async function moveAccount(id: string, newParentIdRaw: string | null, beforeSiblingId: string | null) {
+  const admin = await requireAdmin();
+  const organizationId = admin.organizationId as string;
+  const account = await requireOwnAccount(id, organizationId);
+
+  const allAccounts = await prisma.account.findMany({ where: { organizationId } });
+
+  let newParentId: string | null = null;
+  let newLevel: AccountLevel = "HANG";
+
+  if (newParentIdRaw) {
+    if (newParentIdRaw === id) {
+      throw new Error("계정과목 자신의 하위로 이동할 수 없습니다.");
+    }
+    const parent = allAccounts.find((a) => a.id === newParentIdRaw);
+    if (!parent) throw new Error("상위 계정과목을 찾을 수 없습니다.");
+    if (parent.type !== account.type) {
+      throw new Error("다른 구분(수입/지출)의 계정과목 하위로 이동할 수 없습니다.");
+    }
+    if (descendantIds(allAccounts, id).has(parent.id)) {
+      throw new Error("하위 계정과목의 하위로 이동할 수 없습니다.");
+    }
+    newParentId = parent.id;
+    newLevel = nextLevel(parent.level);
+  }
+
+  const maxDepth = subtreeMaxDepth(allAccounts, id);
+  if (maxDepth > levelsRemaining(newLevel)) {
+    throw new Error("이동하면 세목보다 깊은 계층이 생겨 이동할 수 없습니다. 하위 계정과목을 먼저 정리한 뒤 이동하세요.");
+  }
+
+  const siblings = allAccounts
+    .filter((a) => a.parentId === newParentId && a.id !== id)
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code));
+  const insertAt = beforeSiblingId ? siblings.findIndex((s) => s.id === beforeSiblingId) : -1;
+  const orderedIds =
+    insertAt === -1
+      ? [...siblings.map((s) => s.id), id]
+      : [...siblings.slice(0, insertAt).map((s) => s.id), id, ...siblings.slice(insertAt).map((s) => s.id)];
+
+  const levelUpdates: { id: string; level: AccountLevel }[] = [];
+  if (newLevel !== account.level) {
+    const walk = (parentId: string, parentLevel: AccountLevel) => {
+      const level = nextLevel(parentLevel);
+      for (const child of allAccounts.filter((a) => a.parentId === parentId)) {
+        levelUpdates.push({ id: child.id, level });
+        walk(child.id, level);
+      }
+    };
+    walk(id, newLevel);
+  }
+
+  await prisma.$transaction([
+    prisma.account.update({ where: { id }, data: { parentId: newParentId, level: newLevel } }),
+    ...orderedIds.map((accId, idx) => prisma.account.update({ where: { id: accId }, data: { sortOrder: idx } })),
+    ...levelUpdates.map((u) => prisma.account.update({ where: { id: u.id }, data: { level: u.level } })),
+  ]);
+
+  revalidatePath("/settings/accounts");
 }
 
 export async function deleteAccount(id: string) {
