@@ -6,13 +6,45 @@ import { prisma } from "@/lib/prisma";
 import { ProjectStatus } from "@/types";
 import { requireUser } from "@/lib/auth/session";
 
-export async function listProjects() {
+/**
+ * 사업 목록. year를 주면 그 연도에 "해당하는" 사업만 추려냅니다: 그 연도에
+ * 예산이 잡혀 있거나, 그 연도에 원장 실적이 있거나, 사업 기간(시작일~종료일)이
+ * 그 연도와 겹치는 사업. 날짜/예산/실적 중 아무 신호도 없는 완전히 새 사업은
+ * 당해년도에만 보이도록 해, 매년 사업을 이어가거나 새로 등록해도 과거 연도
+ * 목록에 치여 묻히지 않게 합니다.
+ */
+export async function listProjects(year?: number) {
   const user = await requireUser();
+  const organizationId = user.organizationId ?? "";
 
-  return prisma.project.findMany({
-    where: { organizationId: user.organizationId ?? "" },
+  const projects = await prisma.project.findMany({
+    where: { organizationId },
     include: { yearBudgets: true },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+  });
+
+  if (year === undefined) return projects;
+
+  const yearStart = new Date(year, 0, 1);
+  const yearEnd = new Date(year + 1, 0, 1);
+  const withEntries = await prisma.ledgerEntry.findMany({
+    where: { organizationId, projectId: { not: null }, date: { gte: yearStart, lt: yearEnd } },
+    select: { projectId: true },
+    distinct: ["projectId"],
+  });
+  const activeProjectIds = new Set(withEntries.map((e) => e.projectId as string));
+  const currentYear = new Date().getFullYear();
+
+  return projects.filter((p) => {
+    if (p.yearBudgets.some((b) => b.year === year)) return true;
+    if (activeProjectIds.has(p.id)) return true;
+
+    const startYear = p.startDate?.getFullYear() ?? null;
+    const endYear = p.endDate?.getFullYear() ?? startYear;
+    if (startYear !== null && year >= startYear && year <= (endYear ?? startYear)) return true;
+
+    const hasAnySignal = p.yearBudgets.length > 0 || startYear !== null;
+    return !hasAnySignal && year === currentYear;
   });
 }
 

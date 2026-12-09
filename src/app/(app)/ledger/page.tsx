@@ -5,6 +5,8 @@ import { sortAccountsForDisplay } from "@/lib/accountHierarchy";
 import { listProjects } from "@/lib/actions/projects";
 import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
 import { listCounterparties } from "@/lib/actions/counterparties";
+import { getOrganization } from "@/lib/actions/organization";
+import { currentFiscalYearStartYear, fiscalYearRange, type FiscalYearConfig } from "@/lib/fiscalYear";
 import { Badge, Card, EmptyState, PageHeader, PrimaryButton, SecondaryButton, StatCard } from "@/components/ui";
 import { financialAccountLabel, formatDate, formatWon } from "@/lib/utils";
 
@@ -25,6 +27,19 @@ export default async function LedgerPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await searchParams;
+  const org = await getOrganization();
+  const fiscalConfig: FiscalYearConfig = {
+    startMonth: org.fiscalYearStartMonth,
+    startDay: org.fiscalYearStartDay,
+  };
+
+  // from/to 파라미터가 전혀 없는 첫 방문(메뉴 클릭 등)은 당해 회계연도를 기본으로
+  // 보여줍니다. 사용자가 날짜 입력을 비워 명시적으로 제출한 경우(전체 기간
+  // 조회)는 그 선택을 그대로 존중합니다.
+  const hasExplicitDateParams = sp.from !== undefined || sp.to !== undefined;
+  const defaultRange = fiscalYearRange(fiscalConfig, currentFiscalYearStartYear(fiscalConfig));
+  const effectiveFrom = hasExplicitDateParams ? sp.from || undefined : defaultRange.from;
+  const effectiveTo = hasExplicitDateParams ? sp.to || undefined : defaultRange.to;
 
   const filter: LedgerFilter = {
     type: sp.type === "INCOME" || sp.type === "EXPENSE" ? sp.type : undefined,
@@ -32,8 +47,8 @@ export default async function LedgerPage({
     projectId: sp.projectId || undefined,
     financialAccountId: sp.financialAccountId || undefined,
     counterpartyId: sp.counterpartyId || undefined,
-    from: sp.from || undefined,
-    to: sp.to || undefined,
+    from: effectiveFrom,
+    to: effectiveTo,
     q: sp.q || undefined,
   };
 
@@ -79,6 +94,9 @@ export default async function LedgerPage({
         }
       />
 
+      <p className="mb-2 text-xs text-brand-400">
+        기준 기간: {effectiveFrom || effectiveTo ? `${effectiveFrom ? formatDate(effectiveFrom) : "처음"} ~ ${effectiveTo ? formatDate(effectiveTo) : "현재"}` : "전체 기간"}
+      </p>
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard label="검색 결과 수입 합계" value={formatWon(totals.totalIncome)} tone="positive" />
         <StatCard label="검색 결과 지출 합계" value={formatWon(totals.totalExpense)} tone="negative" />
@@ -151,12 +169,12 @@ export default async function LedgerPage({
 
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-brand-600">시작일</span>
-            <input type="date" name="from" defaultValue={sp.from ?? ""} className="input" />
+            <input type="date" name="from" defaultValue={effectiveFrom ?? ""} className="input" />
           </label>
 
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-brand-600">종료일</span>
-            <input type="date" name="to" defaultValue={sp.to ?? ""} className="input" />
+            <input type="date" name="to" defaultValue={effectiveTo ?? ""} className="input" />
           </label>
 
           <label className="block">
