@@ -1,4 +1,5 @@
 import { createAccount, listAccounts } from "@/lib/actions/accounts";
+import { listAccountTags } from "@/lib/actions/accountTags";
 import { parentCandidates } from "@/lib/accountHierarchy";
 import { requireAdmin } from "@/lib/auth/session";
 import AccountForm from "@/components/AccountForm";
@@ -11,7 +12,7 @@ export default async function NewAccountPage({
 }) {
   await requireAdmin();
   const { parentId } = await searchParams;
-  const accounts = await listAccounts();
+  const [accounts, tags] = await Promise.all([listAccounts(), listAccountTags()]);
 
   return (
     <div>
@@ -21,6 +22,7 @@ export default async function NewAccountPage({
           action={createAccount}
           defaults={parentId ? { parentId } : undefined}
           parentOptions={parentCandidates(accounts)}
+          existingTagNames={tags.map((t) => t.name)}
           submitLabel="등록"
           cancelHref="/settings/accounts"
         />

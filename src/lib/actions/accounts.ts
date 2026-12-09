@@ -6,12 +6,14 @@ import { prisma } from "@/lib/prisma";
 import { AccountLevel, AccountType } from "@/types";
 import { requireAdmin, requireUser } from "@/lib/auth/session";
 import { descendantIds, subtreeMaxDepth } from "@/lib/accountHierarchy";
+import { resolveAccountTagIds } from "@/lib/actions/accountTags";
 
 export async function listAccounts() {
   const user = await requireUser();
 
   return prisma.account.findMany({
     where: { organizationId: user.organizationId ?? "" },
+    include: { tags: true },
     orderBy: [{ type: "asc" }, { sortOrder: "asc" }, { code: "asc" }],
   });
 }
@@ -81,6 +83,7 @@ export async function createAccount(formData: FormData) {
   const description = String(formData.get("description") ?? "").trim() || null;
   const sortOrder = Number(formData.get("sortOrder") ?? 0) || 0;
   const parentIdRaw = emptyToNull(formData.get("parentId"));
+  const tagIds = await resolveAccountTagIds(organizationId, String(formData.get("tags") ?? ""));
 
   if (!code || !name) {
     throw new Error("계정코드와 계정명은 필수입니다.");
@@ -89,7 +92,7 @@ export async function createAccount(formData: FormData) {
   const { parentId, level, type } = await resolveParent(organizationId, parentIdRaw, formType);
 
   await prisma.account.create({
-    data: { organizationId, code, name, type, level, parentId, description, sortOrder },
+    data: { organizationId, code, name, type, level, parentId, description, sortOrder, tags: { connect: tagIds } },
   });
 
   revalidatePath("/settings/accounts");
@@ -108,6 +111,7 @@ export async function updateAccount(id: string, formData: FormData) {
   const sortOrder = Number(formData.get("sortOrder") ?? 0) || 0;
   const isActive = formData.get("isActive") === "on";
   const parentIdRaw = emptyToNull(formData.get("parentId"));
+  const tagIds = await resolveAccountTagIds(organizationId, String(formData.get("tags") ?? ""));
 
   if (parentIdRaw !== existing.parentId) {
     const childCount = await prisma.account.count({ where: { parentId: id } });
@@ -120,7 +124,7 @@ export async function updateAccount(id: string, formData: FormData) {
 
   await prisma.account.update({
     where: { id },
-    data: { code, name, type, level, parentId, description, sortOrder, isActive },
+    data: { code, name, type, level, parentId, description, sortOrder, isActive, tags: { set: tagIds } },
   });
 
   revalidatePath("/settings/accounts");

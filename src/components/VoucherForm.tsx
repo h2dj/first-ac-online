@@ -1,8 +1,9 @@
 import { todayInputValue, toDateInputValue } from "@/lib/utils";
 import { PrimaryButton, SecondaryButton } from "@/components/ui";
 import PaymentFields from "@/components/PaymentFields";
+import AccountSelectWithTagFilter from "@/components/AccountSelectWithTagFilter";
 
-type AccountOption = { id: string; code: string; name: string; label: string };
+type AccountOption = { id: string; code: string; name: string; label: string; tagNames: string[] };
 type ProjectOption = { id: string; name: string };
 type FinancialAccountOption = {
   id: string;
@@ -67,16 +68,7 @@ export default function VoucherForm({
         </Field>
 
         <Field label={`계정과목 (${typeLabel})`} required>
-          <select name="accountId" defaultValue={defaults?.accountId ?? ""} required className="input">
-            <option value="" disabled>
-              선택하세요
-            </option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.label}
-              </option>
-            ))}
-          </select>
+          <AccountSelectWithTagFilter name="accountId" accounts={accounts} defaultValue={defaults?.accountId} required />
         </Field>
 
         <Field label="사업/프로젝트">
@@ -169,14 +161,12 @@ export default function VoucherForm({
               />
             </Field>
             <Field label="수수료 계정과목">
-              <select name="bankFeeAccountId" defaultValue={defaults?.bankFeeAccountId ?? ""} className="input">
-                <option value="">선택 안 함</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.label}
-                  </option>
-                ))}
-              </select>
+              <AccountSelectWithTagFilter
+                name="bankFeeAccountId"
+                accounts={accounts}
+                defaultValue={defaults?.bankFeeAccountId ?? ""}
+                emptyOptionLabel="선택 안 함"
+              />
             </Field>
           </div>
         </div>

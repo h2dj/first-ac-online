@@ -17,6 +17,7 @@ type AccountRow = {
   level: string;
   parentId: string | null;
   sortOrder: number;
+  tags?: { name: string }[];
 };
 
 export default function AccountTree({ accounts }: { accounts: AccountRow[] }) {
@@ -161,6 +162,18 @@ export default function AccountTree({ accounts }: { accounts: AccountRow[] }) {
                         <span className="mr-1 inline-block w-4 shrink-0" />
                       )}
                       {a.name}
+                      {a.tags && a.tags.length > 0 && (
+                        <span className="ml-2 flex gap-1">
+                          {a.tags.map((t) => (
+                            <span
+                              key={t.name}
+                              className="rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-medium text-brand-600"
+                            >
+                              {t.name}
+                            </span>
+                          ))}
+                        </span>
+                      )}
                     </span>
                   </td>
                   <td className="py-2 pr-3 text-brand-500">{a.description ?? "-"}</td>

@@ -10,12 +10,14 @@ type Defaults = {
   description?: string | null;
   sortOrder?: number;
   isActive?: boolean;
+  tags?: { name: string }[];
 };
 
 export default function AccountForm({
   action,
   defaults,
   parentOptions,
+  existingTagNames,
   submitLabel,
   cancelHref,
   showActiveToggle,
@@ -23,6 +25,7 @@ export default function AccountForm({
   action: (formData: FormData) => void;
   defaults?: Defaults;
   parentOptions: ParentOption[];
+  existingTagNames: string[];
   submitLabel: string;
   cancelHref: string;
   showActiveToggle?: boolean;
@@ -48,6 +51,25 @@ export default function AccountForm({
 
       <Field label="설명">
         <textarea name="description" defaultValue={defaults?.description ?? ""} rows={2} className="input" />
+      </Field>
+
+      <Field label="태그 (쉼표로 구분)">
+        <input
+          type="text"
+          name="tags"
+          list="account-tag-suggestions"
+          defaultValue={defaults?.tags?.map((t) => t.name).join(", ") ?? ""}
+          placeholder="예: 수수료, 송금"
+          className="input"
+        />
+        <datalist id="account-tag-suggestions">
+          {existingTagNames.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+        <p className="mt-1 text-xs text-brand-400">
+          결의서에서 계정과목을 태그로 좁혀볼 때 쓰입니다. 기존 태그와 같은 이름을 쓰면 그 태그가 그대로 붙습니다.
+        </p>
       </Field>
 
       {showActiveToggle && (
