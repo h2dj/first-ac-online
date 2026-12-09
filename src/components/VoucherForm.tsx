@@ -42,6 +42,7 @@ export default function VoucherForm({
   defaults,
   submitLabel,
   cancelHref,
+  returnTo,
 }: {
   action: (formData: FormData) => void;
   accounts: AccountOption[];
@@ -51,11 +52,13 @@ export default function VoucherForm({
   defaults?: Defaults;
   submitLabel: string;
   cancelHref: string;
+  returnTo?: string;
 }) {
   const dateValue = defaults?.date ? toDateInputValue(defaults.date) : todayInputValue();
 
   return (
     <form action={action} className="space-y-5">
+      {returnTo && <input type="hidden" name="returnTo" value={returnTo} />}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="날짜" required>
           <input

@@ -19,6 +19,7 @@ type SearchParams = {
   from?: string;
   to?: string;
   q?: string;
+  dir?: string;
 };
 
 export default async function LedgerPage({
@@ -41,6 +42,8 @@ export default async function LedgerPage({
   const effectiveFrom = hasExplicitDateParams ? sp.from || undefined : defaultRange.from;
   const effectiveTo = hasExplicitDateParams ? sp.to || undefined : defaultRange.to;
 
+  const dateDir = sp.dir === "asc" ? "asc" : "desc";
+
   const filter: LedgerFilter = {
     type: sp.type === "INCOME" || sp.type === "EXPENSE" ? sp.type : undefined,
     accountId: sp.accountId || undefined,
@@ -50,6 +53,7 @@ export default async function LedgerPage({
     from: effectiveFrom,
     to: effectiveTo,
     q: sp.q || undefined,
+    dateDir,
   };
 
   const [entries, totals, accounts, projects, financialAccounts, counterparties] = await Promise.all([
@@ -63,16 +67,25 @@ export default async function LedgerPage({
 
   const sortedAccounts = sortAccountsForDisplay(accounts);
 
-  const exportParams = new URLSearchParams();
-  if (filter.type) exportParams.set("type", filter.type);
-  if (filter.accountId) exportParams.set("accountId", filter.accountId);
-  if (filter.projectId) exportParams.set("projectId", filter.projectId);
-  if (filter.financialAccountId) exportParams.set("financialAccountId", filter.financialAccountId);
-  if (filter.counterpartyId) exportParams.set("counterpartyId", filter.counterpartyId);
-  if (filter.from) exportParams.set("from", filter.from);
-  if (filter.to) exportParams.set("to", filter.to);
-  if (filter.q) exportParams.set("q", filter.q);
-  const exportHref = `/api/export/ledger${exportParams.toString() ? `?${exportParams}` : ""}`;
+  // 현재 적용된 필터/정렬을 담은 쿼리 파라미터. 엑셀 다운로드와, 결의서를 열람/수정한
+  // 뒤 "목록으로" 돌아올 때 그대로 복원하는 returnTo 링크에 함께 씁니다.
+  const currentParams = new URLSearchParams();
+  if (filter.type) currentParams.set("type", filter.type);
+  if (filter.accountId) currentParams.set("accountId", filter.accountId);
+  if (filter.projectId) currentParams.set("projectId", filter.projectId);
+  if (filter.financialAccountId) currentParams.set("financialAccountId", filter.financialAccountId);
+  if (filter.counterpartyId) currentParams.set("counterpartyId", filter.counterpartyId);
+  if (filter.from) currentParams.set("from", filter.from);
+  if (filter.to) currentParams.set("to", filter.to);
+  if (filter.q) currentParams.set("q", filter.q);
+  if (dateDir === "asc") currentParams.set("dir", "asc");
+
+  const exportHref = `/api/export/ledger${currentParams.toString() ? `?${currentParams}` : ""}`;
+  const returnTo = encodeURIComponent(`/ledger${currentParams.toString() ? `?${currentParams}` : ""}`);
+
+  const dateSortParams = new URLSearchParams(currentParams);
+  dateSortParams.set("dir", dateDir === "asc" ? "desc" : "asc");
+  const dateSortHref = `/ledger?${dateSortParams.toString()}`;
 
   return (
     <div>
@@ -110,6 +123,7 @@ export default async function LedgerPage({
 
       <Card className="mb-6">
         <form method="GET" className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {dateDir === "asc" && <input type="hidden" name="dir" value="asc" />}
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-brand-600">구분</span>
             <select name="type" defaultValue={sp.type ?? ""} className="input">
@@ -203,7 +217,12 @@ export default async function LedgerPage({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
-                  <th className="py-2 pr-3">날짜</th>
+                  <th className="py-2 pr-3">
+                    <Link href={dateSortHref} className="inline-flex items-center gap-0.5 hover:text-brand-700">
+                      날짜
+                      <span className="text-[10px]">{dateDir === "asc" ? "▲" : "▼"}</span>
+                    </Link>
+                  </th>
                   <th className="py-2 pr-3">결의서번호</th>
                   <th className="py-2 pr-3">구분</th>
                   <th className="py-2 pr-3">계정과목</th>
@@ -219,7 +238,10 @@ export default async function LedgerPage({
                   <tr key={entry.id} className="border-b border-brand-50 last:border-0 hover:bg-brand-50/40">
                     <td className="py-2 pr-3 whitespace-nowrap text-brand-700">{formatDate(entry.date)}</td>
                     <td className="py-2 pr-3 whitespace-nowrap">
-                      <Link href={`/vouchers/${entry.id}`} className="font-mono text-xs text-brand-600 hover:underline">
+                      <Link
+                        href={`/vouchers/${entry.id}?returnTo=${returnTo}`}
+                        className="font-mono text-xs text-brand-600 hover:underline"
+                      >
                         {entry.voucherNo}
                       </Link>
                     </td>
