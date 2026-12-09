@@ -1,6 +1,9 @@
+"use server";
+
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
 import { resolveFinancialAccountFilterIds } from "@/lib/actions/financialAccounts";
+import { listLedgerEntries } from "@/lib/actions/ledger";
 import { sortAccountsForDisplay } from "@/lib/accountHierarchy";
 import type { AccountType } from "@/types";
 
@@ -218,4 +221,34 @@ export async function getDashboardSummary() {
     activeProjects: projectCount,
     recentEntries,
   };
+}
+
+/** 거래처별 현황 팝업에서 쓰는, 해당 거래처만으로 필터링한 결산서. */
+export async function getCounterpartyStatement(counterpartyId: string): Promise<Statement> {
+  return buildStatement({ counterpartyId });
+}
+
+export type CounterpartyLedgerRow = {
+  id: string;
+  date: string;
+  voucherNo: string;
+  accountName: string;
+  description: string;
+  amount: number;
+};
+
+/** 거래처별 현황 팝업에서 쓰는, 해당 거래처 + 수입/지출 구분으로 필터링한 원장 내역. */
+export async function getCounterpartyLedgerEntries(
+  counterpartyId: string,
+  type: "INCOME" | "EXPENSE"
+): Promise<CounterpartyLedgerRow[]> {
+  const entries = await listLedgerEntries({ counterpartyId, type });
+  return entries.map((e) => ({
+    id: e.id,
+    date: e.date.toISOString(),
+    voucherNo: e.voucherNo,
+    accountName: e.account.name,
+    description: e.description,
+    amount: e.amount,
+  }));
 }
