@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth/session";
 import { resolveFinancialAccountFilterIds } from "@/lib/actions/financialAccounts";
 import { listLedgerEntries } from "@/lib/actions/ledger";
 import { sortAccountsForDisplay } from "@/lib/accountHierarchy";
+import { fiscalMonthsOfYear, type FiscalYearConfig } from "@/lib/fiscalYear";
 import type { AccountType } from "@/types";
 
 export type StatementFilter = {
@@ -251,4 +252,58 @@ export async function getCounterpartyLedgerEntries(
     description: e.description,
     amount: e.amount,
   }));
+}
+
+export type MonthlyFlowFilter = {
+  fiscalYearStartYear: number;
+  fiscalConfig: FiscalYearConfig;
+  projectId?: string;
+  counterpartyId?: string;
+  financialAccountId?: string;
+};
+
+export type MonthlyFlowRow = {
+  calendarMonth: number;
+  from: string;
+  to: string;
+  totalIncome: number;
+  totalExpense: number;
+};
+
+/** 회계연도 한 해(12개월)의 달별 수입/지출 합계 흐름. */
+export async function getMonthlyFlow(filter: MonthlyFlowFilter): Promise<MonthlyFlowRow[]> {
+  const user = await requireUser();
+  const organizationId = user.organizationId ?? "";
+
+  const months = fiscalMonthsOfYear(filter.fiscalConfig, filter.fiscalYearStartYear);
+
+  const where: Record<string, unknown> = {
+    organizationId,
+    date: { gte: new Date(months[0].from), lt: new Date(new Date(months[11].to).getTime() + 24 * 60 * 60 * 1000) },
+  };
+  if (filter.projectId) where.projectId = filter.projectId;
+  if (filter.counterpartyId) where.counterpartyId = filter.counterpartyId;
+  if (filter.financialAccountId) {
+    const ids = await resolveFinancialAccountFilterIds(organizationId, filter.financialAccountId);
+    where.financialAccountId = ids.length > 1 ? { in: ids } : filter.financialAccountId;
+  }
+
+  const entries = await prisma.ledgerEntry.findMany({
+    where,
+    select: { type: true, amount: true, date: true },
+  });
+
+  return months.map((m) => {
+    const from = new Date(m.from);
+    const to = new Date(m.to);
+    to.setHours(23, 59, 59, 999);
+    const inRange = entries.filter((e) => e.date >= from && e.date <= to);
+    return {
+      calendarMonth: m.calendarMonth,
+      from: m.from,
+      to: m.to,
+      totalIncome: inRange.filter((e) => e.type === "INCOME").reduce((sum, e) => sum + e.amount, 0),
+      totalExpense: inRange.filter((e) => e.type === "EXPENSE").reduce((sum, e) => sum + e.amount, 0),
+    };
+  });
 }

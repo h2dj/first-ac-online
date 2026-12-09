@@ -55,3 +55,30 @@ export function fiscalHalfRange(
   const end = dayBefore(addMonths(start, 6));
   return { from: ymd(start), to: ymd(end) };
 }
+
+/**
+ * startYear에 시작하는 회계연도의 monthIndex번째(0~11, 회계연도 시작월부터 순서) 달의
+ * 기간을 돌려줍니다. 달력상 몇 월인지는 반환값의 from으로 알 수 있습니다.
+ */
+export function fiscalMonthRange(
+  config: FiscalYearConfig,
+  startYear: number,
+  monthIndex: number
+): { from: string; to: string } {
+  const yearStart = new Date(startYear, config.startMonth - 1, config.startDay);
+  const start = addMonths(yearStart, monthIndex);
+  const end = dayBefore(addMonths(start, 1));
+  return { from: ymd(start), to: ymd(end) };
+}
+
+/** startYear에 시작하는 회계연도의 12개 달을 순서대로(회계연도 시작월부터) 돌려줍니다. */
+export function fiscalMonthsOfYear(
+  config: FiscalYearConfig,
+  startYear: number
+): { calendarMonth: number; from: string; to: string }[] {
+  return Array.from({ length: 12 }, (_, i) => {
+    const range = fiscalMonthRange(config, startYear, i);
+    const calendarMonth = Number(range.from.slice(5, 7));
+    return { calendarMonth, ...range };
+  });
+}
