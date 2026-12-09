@@ -29,6 +29,7 @@ model Organization {
   isActive              Boolean               @default(true) // 시스템 관리자가 정지시키면 false
   users                 User[]
   accounts              Account[]
+  accountTags           AccountTag[]
   projects              Project[]
   financialAccounts     FinancialAccount[]
   counterparties        Counterparty[]
@@ -55,12 +56,26 @@ model Account {
   isActive       Boolean       @default(true)
   sortOrder      Int           @default(0)
   entries        LedgerEntry[]
+  tags           AccountTag[]  @relation("AccountTags")
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
   @@unique([organizationId, code])
   @@index([organizationId, type, sortOrder])
   @@index([parentId])
+}
+
+/// 계정과목 태그 (예: "수수료"). 지출 결의서 등에서 태그로 계정과목을 좁혀볼 수 있습니다.
+model AccountTag {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  accounts       Account[]    @relation("AccountTags")
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
 }
 
 /// 사업/프로젝트 (단체별로 독립적인 목록)

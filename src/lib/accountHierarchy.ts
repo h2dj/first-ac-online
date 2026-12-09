@@ -75,7 +75,7 @@ export function subtreeMaxDepth(accounts: { id: string; parentId: string | null 
   return 1 + Math.max(...children.map((c) => subtreeMaxDepth(accounts, c.id)));
 }
 
-export type AccountOption = { id: string; code: string; name: string; label: string };
+export type AccountOption = { id: string; code: string; name: string; label: string; tagNames: string[] };
 
 /**
  * 결의서 등에서 실제로 선택 가능한 "말단" 계정과목만, 계층 들여쓰기가 적용된
@@ -83,7 +83,16 @@ export type AccountOption = { id: string; code: string; name: string; label: str
  * 결의서에서 직접 선택할 수 없습니다 (하위 계정과목에 기록하도록 안내).
  */
 export function accountOptionsFor(
-  accounts: { id: string; parentId: string | null; sortOrder: number; code: string; name: string; type: string; isActive: boolean }[],
+  accounts: {
+    id: string;
+    parentId: string | null;
+    sortOrder: number;
+    code: string;
+    name: string;
+    type: string;
+    isActive: boolean;
+    tags?: { name: string }[];
+  }[],
   type: AccountType,
   keepId?: string | null
 ): AccountOption[] {
@@ -97,5 +106,6 @@ export function accountOptionsFor(
       code: a.code,
       name: a.name,
       label: `${"　".repeat(a.depth)}[${a.code}] ${a.name}`,
+      tagNames: (a.tags ?? []).map((t) => t.name),
     }));
 }
