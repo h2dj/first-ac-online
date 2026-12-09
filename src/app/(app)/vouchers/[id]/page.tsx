@@ -7,19 +7,28 @@ import PrintButton from "@/components/PrintButton";
 import DeleteButton from "@/components/DeleteButton";
 import { financialAccountLabel, formatDate, formatFileSize, formatWon, PAYMENT_METHOD_LABEL } from "@/lib/utils";
 
-export default async function VoucherViewPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function VoucherViewPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ returnTo?: string }>;
+}) {
   const { id } = await params;
+  const { returnTo } = await searchParams;
   const [entry, org] = await Promise.all([getLedgerEntry(id), getOrganization()]);
 
   if (!entry) notFound();
 
   const isIncome = entry.type === "INCOME";
   const title = isIncome ? "수입 결의서" : "지출 결의서";
+  const listHref = returnTo || "/ledger";
+  const editHref = `/vouchers/${id}/edit${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`;
 
   async function removeEntry() {
     "use server";
     await deleteLedgerEntry(id);
-    redirect("/ledger");
+    redirect(listHref);
   }
 
   return (
@@ -30,9 +39,9 @@ export default async function VoucherViewPage({ params }: { params: Promise<{ id
         action={
           <div className="flex gap-2">
             <PrintButton />
-            <SecondaryButton href={`/vouchers/${id}/edit`}>수정</SecondaryButton>
+            <SecondaryButton href={editHref}>수정</SecondaryButton>
             <DeleteButton action={removeEntry} confirmMessage="이 결의서를 삭제하시겠습니까?" />
-            <PrimaryButton href="/ledger">목록으로</PrimaryButton>
+            <PrimaryButton href={listHref}>목록으로</PrimaryButton>
           </div>
         }
       />

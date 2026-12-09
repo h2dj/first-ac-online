@@ -8,8 +8,15 @@ import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
 import VoucherForm from "@/components/VoucherForm";
 import { Card, PageHeader } from "@/components/ui";
 
-export default async function EditVoucherPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditVoucherPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ returnTo?: string }>;
+}) {
   const { id } = await params;
+  const { returnTo } = await searchParams;
   const [entry, accounts, projects, financialAccounts] = await Promise.all([
     getLedgerEntry(id),
     listAccounts(),
@@ -25,6 +32,7 @@ export default async function EditVoucherPage({ params }: { params: Promise<{ id
   );
   const typeLabel = entry.type === "INCOME" ? "수입" : "지출";
   const updateEntry = updateLedgerEntry.bind(null, id);
+  const cancelHref = `/vouchers/${id}${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`;
 
   return (
     <div>
@@ -37,7 +45,8 @@ export default async function EditVoucherPage({ params }: { params: Promise<{ id
           financialAccounts={availableFinancialAccounts}
           typeLabel={typeLabel}
           submitLabel="수정 내용 저장"
-          cancelHref={`/vouchers/${id}`}
+          cancelHref={cancelHref}
+          returnTo={returnTo}
           defaults={{
             date: entry.date,
             accountId: entry.accountId,

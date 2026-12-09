@@ -17,6 +17,7 @@ export async function GET(request: Request) {
     from: searchParams.get("from") || undefined,
     to: searchParams.get("to") || undefined,
     q: searchParams.get("q") || undefined,
+    dateDir: searchParams.get("dir") === "asc" ? "asc" : undefined,
   };
 
   const [entries, org] = await Promise.all([listLedgerEntries(filter), getOrganization()]);

@@ -19,6 +19,7 @@ export type LedgerFilter = {
   from?: string;
   to?: string;
   q?: string;
+  dateDir?: "asc" | "desc";
 };
 
 export async function listLedgerEntries(filter: LedgerFilter = {}) {
@@ -54,10 +55,11 @@ export async function listLedgerEntries(filter: LedgerFilter = {}) {
     ];
   }
 
+  const dateDir = filter.dateDir ?? "desc";
   return prisma.ledgerEntry.findMany({
     where,
     include: { account: true, project: true, financialAccount: true, counterparty: true },
-    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    orderBy: [{ date: dateDir }, { createdAt: dateDir }],
   });
 }
 
@@ -362,7 +364,8 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
   revalidatePath("/ledger");
   revalidatePath("/vouchers");
   revalidatePath(`/vouchers/${id}`);
-  redirect(`/vouchers/${id}`);
+  const returnTo = String(formData.get("returnTo") ?? "").trim();
+  redirect(`/vouchers/${id}${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`);
 }
 
 export async function deleteLedgerEntry(id: string) {
