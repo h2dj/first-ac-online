@@ -41,7 +41,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         title={project.name}
         description={project.description ?? undefined}
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <SecondaryButton href={`/reports?projectId=${id}`}>결산서 보기</SecondaryButton>
             {canEdit && (
               <>
@@ -77,7 +77,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             <EmptyState message="등록된 연도별 예산/집행 내역이 없습니다." />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="min-w-full text-sm">
                 <thead>
                   <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
                     <th className="py-2 pr-3">연도</th>
@@ -116,24 +116,24 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             <EmptyState message="이 사업에 연결된 원장 내역이 없습니다." />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="min-w-full text-sm">
                 <thead>
                   <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
                     <th className="py-2 pr-3">날짜</th>
                     <th className="py-2 pr-3">구분</th>
                     <th className="py-2 pr-3">계정과목</th>
-                    <th className="py-2 pr-3">적요</th>
+                    <th className="py-2 pr-3 min-w-[10rem]">적요</th>
                     <th className="py-2 pr-3 text-right">금액</th>
                   </tr>
                 </thead>
                 <tbody>
                   {entries.map((entry) => (
                     <tr key={entry.id} className="border-b border-brand-50 last:border-0">
-                      <td className="py-2 pr-3 text-brand-700">{formatDate(entry.date)}</td>
-                      <td className="py-2 pr-3">
+                      <td className="whitespace-nowrap py-2 pr-3 text-brand-700">{formatDate(entry.date)}</td>
+                      <td className="whitespace-nowrap py-2 pr-3">
                         <Badge type={entry.type as "INCOME" | "EXPENSE"} />
                       </td>
-                      <td className="py-2 pr-3 text-brand-700">{entry.account.name}</td>
+                      <td className="whitespace-nowrap py-2 pr-3 text-brand-700">{entry.account.name}</td>
                       <td className="py-2 pr-3 text-brand-700">
                         <Link href={`/vouchers/${entry.id}`} className="hover:underline">
                           {entry.description}

@@ -32,7 +32,7 @@ export default async function UsersSettingsPage() {
 
       <Card>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="min-w-full text-sm">
             <thead>
               <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
                 <th className="py-2 pr-3">이름</th>
@@ -46,20 +46,20 @@ export default async function UsersSettingsPage() {
             <tbody>
               {users.map((u) => (
                 <tr key={u.id} className="border-b border-brand-50 last:border-0">
-                  <td className="py-2 pr-3 text-brand-800">
+                  <td className="whitespace-nowrap py-2 pr-3 text-brand-800">
                     {u.name} {u.id === currentAdmin.id && <span className="text-xs text-brand-400">(나)</span>}
                   </td>
                   <td className="py-2 pr-3 text-brand-600">{u.email}</td>
-                  <td className="py-2 pr-3 text-brand-600">{ORG_ROLE_LABEL[u.role as OrgUserRole] ?? u.role}</td>
-                  <td className="py-2 pr-3">
+                  <td className="whitespace-nowrap py-2 pr-3 text-brand-600">{ORG_ROLE_LABEL[u.role as OrgUserRole] ?? u.role}</td>
+                  <td className="whitespace-nowrap py-2 pr-3">
                     {u.isActive ? (
                       <span className="text-xs font-medium text-brand-600">활성</span>
                     ) : (
                       <span className="text-xs font-medium text-brand-300">비활성</span>
                     )}
                   </td>
-                  <td className="py-2 pr-3 text-brand-500">{formatDate(u.createdAt)}</td>
-                  <td className="py-2 pr-3">
+                  <td className="whitespace-nowrap py-2 pr-3 text-brand-500">{formatDate(u.createdAt)}</td>
+                  <td className="whitespace-nowrap py-2 pr-3">
                     <div className="flex justify-end gap-2">
                       <Link href={`/settings/users/${u.id}/edit`} className="text-xs font-medium text-brand-600 hover:underline">
                         수정

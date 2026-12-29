@@ -61,7 +61,7 @@ export default async function ProjectsPage({
           <EmptyState message={`${year}년에 해당하는 사업이 없습니다.`} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="min-w-full text-sm">
               <thead>
                 <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
                   <th className="py-2 pr-3">사업명</th>
@@ -83,8 +83,8 @@ export default async function ProjectsPage({
                           {p.name}
                         </Link>
                       </td>
-                      <td className="py-2 pr-3 text-brand-500">{p.code ?? "-"}</td>
-                      <td className="py-2 pr-3 text-brand-500">{p.managerName ?? "-"}</td>
+                      <td className="whitespace-nowrap py-2 pr-3 text-brand-500">{p.code ?? "-"}</td>
+                      <td className="whitespace-nowrap py-2 pr-3 text-brand-500">{p.managerName ?? "-"}</td>
                       <td className="py-2 pr-3 whitespace-nowrap text-brand-500">
                         {p.startDate ? formatDate(p.startDate) : "-"} ~ {p.endDate ? formatDate(p.endDate) : "-"}
                       </td>

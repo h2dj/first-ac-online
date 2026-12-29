@@ -45,7 +45,7 @@ export default async function VoucherViewPage({
         title={title}
         description={`결의서 번호: ${entry.voucherNo}`}
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <PrintButton />
             {canEdit && (
               <>

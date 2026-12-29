@@ -59,7 +59,7 @@ export default function CounterpartyTable({ totals }: { totals: CounterpartyRow[
   return (
     <>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="min-w-full text-sm">
           <thead>
             <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
               <th className="py-2 pr-3">거래처</th>
@@ -145,37 +145,39 @@ export default function CounterpartyTable({ totals }: { totals: CounterpartyRow[
               (popup.data.length === 0 ? (
                 <p className="text-sm text-brand-400">내역이 없습니다.</p>
               ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
-                      <th className="py-1.5 pr-3">날짜</th>
-                      <th className="py-1.5 pr-3">결의서번호</th>
-                      <th className="py-1.5 pr-3">계정과목</th>
-                      <th className="py-1.5 pr-3">적요</th>
-                      <th className="py-1.5 pr-3 text-right">금액</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {popup.data.map((e) => (
-                      <tr key={e.id} className="border-b border-brand-50 last:border-0">
-                        <td className="py-1.5 pr-3 whitespace-nowrap text-brand-700">{formatDate(e.date)}</td>
-                        <td className="py-1.5 pr-3 whitespace-nowrap">
-                          <a
-                            href={`/vouchers/${e.id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-mono text-xs text-brand-600 hover:underline"
-                          >
-                            {e.voucherNo}
-                          </a>
-                        </td>
-                        <td className="py-1.5 pr-3 whitespace-nowrap text-brand-700">{e.accountName}</td>
-                        <td className="py-1.5 pr-3 text-brand-700">{e.description}</td>
-                        <td className="py-1.5 pr-3 text-right text-brand-900">{formatWon(e.amount)}</td>
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
+                        <th className="py-1.5 pr-3">날짜</th>
+                        <th className="py-1.5 pr-3">결의서번호</th>
+                        <th className="py-1.5 pr-3">계정과목</th>
+                        <th className="py-1.5 pr-3 min-w-[10rem]">적요</th>
+                        <th className="py-1.5 pr-3 text-right">금액</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {popup.data.map((e) => (
+                        <tr key={e.id} className="border-b border-brand-50 last:border-0">
+                          <td className="py-1.5 pr-3 whitespace-nowrap text-brand-700">{formatDate(e.date)}</td>
+                          <td className="py-1.5 pr-3 whitespace-nowrap">
+                            <a
+                              href={`/vouchers/${e.id}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-mono text-xs text-brand-600 hover:underline"
+                            >
+                              {e.voucherNo}
+                            </a>
+                          </td>
+                          <td className="py-1.5 pr-3 whitespace-nowrap text-brand-700">{e.accountName}</td>
+                          <td className="py-1.5 pr-3 text-brand-700">{e.description}</td>
+                          <td className="py-1.5 pr-3 text-right text-brand-900">{formatWon(e.amount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               ))}
           </div>
         </div>

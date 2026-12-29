@@ -16,7 +16,7 @@ export function PageHeader({
         <h1 className="text-xl font-bold text-brand-900">{title}</h1>
         {description && <p className="mt-1 text-sm text-brand-600">{description}</p>}
       </div>
-      {action && <div className="flex-shrink-0">{action}</div>}
+      {action && <div className="w-full sm:w-auto sm:flex-shrink-0">{action}</div>}
     </div>
   );
 }

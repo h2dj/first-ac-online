@@ -103,16 +103,16 @@ export default function AccountTree({ accounts }: { accounts: AccountRow[] }) {
         ⠿ 핸들을 드래그해 순서를 바꾸거나, 다른 계정과목 위에 놓으면 그 하위로 이동합니다. ▼/▶를 눌러 하위 계정과목을 접거나 펼 수 있습니다.
       </p>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="min-w-full text-sm">
           <thead>
             <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
               <th className="py-2 pr-3 w-6"></th>
-              <th className="py-2 pr-3">레벨</th>
-              <th className="py-2 pr-3">코드</th>
-              <th className="py-2 pr-3">계정명</th>
-              <th className="py-2 pr-3">설명</th>
-              <th className="py-2 pr-3">상태</th>
-              <th className="py-2 pr-3 text-right">관리</th>
+              <th className="whitespace-nowrap py-2 pr-3">레벨</th>
+              <th className="whitespace-nowrap py-2 pr-3">코드</th>
+              <th className="whitespace-nowrap py-2 pr-3">계정명</th>
+              <th className="py-2 pr-3 min-w-[10rem]">설명</th>
+              <th className="whitespace-nowrap py-2 pr-3">상태</th>
+              <th className="whitespace-nowrap py-2 pr-3 text-right">관리</th>
             </tr>
           </thead>
           <tbody>
@@ -141,9 +141,9 @@ export default function AccountTree({ accounts }: { accounts: AccountRow[] }) {
                   }`}
                 >
                   <td className="cursor-grab py-2 pl-2 text-brand-300 active:cursor-grabbing">⠿</td>
-                  <td className="py-2 pr-3 text-xs text-brand-400">{ACCOUNT_LEVEL_LABEL[a.level]}</td>
-                  <td className="py-2 pr-3 font-mono text-xs text-brand-600">{a.code}</td>
-                  <td className="py-2 pr-3 text-brand-800">
+                  <td className="whitespace-nowrap py-2 pr-3 text-xs text-brand-400">{ACCOUNT_LEVEL_LABEL[a.level]}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-xs text-brand-600">{a.code}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 text-brand-800">
                     <span className="inline-flex items-center" style={{ paddingLeft: `${a.depth * 1.25}rem` }}>
                       {childIds.has(a.id) ? (
                         <button
@@ -177,14 +177,14 @@ export default function AccountTree({ accounts }: { accounts: AccountRow[] }) {
                     </span>
                   </td>
                   <td className="py-2 pr-3 text-brand-500">{a.description ?? "-"}</td>
-                  <td className="py-2 pr-3">
+                  <td className="whitespace-nowrap py-2 pr-3">
                     {a.isActive ? (
                       <span className="text-xs font-medium text-brand-600">사용함</span>
                     ) : (
                       <span className="text-xs font-medium text-brand-300">사용 안 함</span>
                     )}
                   </td>
-                  <td className="py-2 pr-3">
+                  <td className="whitespace-nowrap py-2 pr-3">
                     <div className="flex justify-end gap-2">
                       {a.level !== "SEMOK" && (
                         <Link
