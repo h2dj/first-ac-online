@@ -16,7 +16,8 @@ import { Badge, Card, EmptyState, PageHeader, PrimaryButton } from "@/components
 import DeleteButton from "@/components/DeleteButton";
 import { financialAccountLabel, formatDate, formatWon, PAYMENT_METHOD_LABEL } from "@/lib/utils";
 import { PAYMENT_METHODS } from "@/types";
-import { requireEditor } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/session";
+import ImportCommentThread from "@/components/ImportCommentThread";
 
 type SearchParams = {
   imported?: string;
@@ -79,7 +80,8 @@ export default async function BankImportPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  await requireEditor();
+  const user = await requireUser();
+  const canEdit = user.role !== "VIEWER";
   const sp = await searchParams;
 
   const sort = (SORT_FIELDS.some((s) => s.field === sp.sort) ? sp.sort : "date") as PendingImportSort;
@@ -151,6 +153,7 @@ export default async function BankImportPage({
         </div>
       )}
 
+      {canEdit && (
       <Card className="mb-6 max-w-xl">
         <h2 className="mb-3 text-sm font-semibold text-brand-900">파일 업로드</h2>
         <form action={uploadBankStatement} className="space-y-4">
@@ -173,6 +176,7 @@ export default async function BankImportPage({
           <PrimaryButton type="submit">가져오기</PrimaryButton>
         </form>
       </Card>
+      )}
 
       <Card className="mb-6">
         <h2 className="mb-3 text-sm font-semibold text-brand-900">대기 중인 거래 필터</h2>
@@ -231,7 +235,7 @@ export default async function BankImportPage({
         </form>
       </Card>
 
-      {pending.length > 0 && (
+      {canEdit && pending.length > 0 && (
         <Card className="mb-6">
           <h2 className="mb-1 text-sm font-semibold text-brand-900">
             필터 조건에 맞는 거래 일괄 적용 ({pending.length}건)
@@ -338,7 +342,7 @@ export default async function BankImportPage({
           <h2 className="text-sm font-semibold text-brand-900">
             계정과목 대기 중 ({pending.length}건)
           </h2>
-          {pending.length > 0 && (
+          {canEdit && pending.length > 0 && (
             <DeleteButton
               action={discardAllPendingImports}
               confirmMessage={`대기 중인 거래 ${pending.length}건을 전부 버리시겠습니까? 원장에는 기록되지 않으며, 되돌릴 수 없습니다.`}
@@ -409,7 +413,9 @@ export default async function BankImportPage({
                       <td className="py-2 pr-3 text-brand-500">{row.memo ?? "-"}</td>
                       <td className="py-2 pr-3 whitespace-nowrap text-brand-700">{row.description ?? "-"}</td>
                       <td className="py-2 pr-3">
-                        {matchingAccounts.length === 0 ? (
+                        {!canEdit ? (
+                          <p className="text-xs text-brand-400">열람 전용</p>
+                        ) : matchingAccounts.length === 0 ? (
                           <p className="text-xs text-rose-500">
                             {row.type === "INCOME" ? "수입" : "지출"} 계정과목이 없습니다.
                           </p>
@@ -474,13 +480,21 @@ export default async function BankImportPage({
                             </button>
                           </form>
                         )}
+                        <ImportCommentThread
+                          transactionId={row.id}
+                          comments={row.comments}
+                          currentUserId={user.id}
+                          isAdmin={user.role === "ADMIN"}
+                        />
                       </td>
                       <td className="py-2 pr-3">
-                        <DeleteButton
-                          action={removeRow}
-                          confirmMessage="이 거래를 대기 목록에서 삭제하시겠습니까? (원장에는 기록되지 않습니다)"
-                          label="삭제"
-                        />
+                        {canEdit && (
+                          <DeleteButton
+                            action={removeRow}
+                            confirmMessage="이 거래를 대기 목록에서 삭제하시겠습니까? (원장에는 기록되지 않습니다)"
+                            label="삭제"
+                          />
+                        )}
                       </td>
                     </tr>
                   );

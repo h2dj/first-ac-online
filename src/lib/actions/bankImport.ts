@@ -73,7 +73,10 @@ export async function listPendingImports(filter: PendingImportFilter = {}) {
 
   const rows = await prisma.importedTransaction.findMany({
     where: buildPendingWhere(organizationId, filter),
-    include: { financialAccount: true },
+    include: {
+      financialAccount: true,
+      comments: { orderBy: { createdAt: "asc" } },
+    },
     orderBy: buildPendingOrderBy(filter.sort, filter.dir ?? "desc"),
   });
 
@@ -387,5 +390,54 @@ export async function discardAllPendingImports() {
     where: { organizationId, status: "PENDING" },
   });
 
+  revalidatePath("/ledger/import");
+}
+
+/**
+ * 대기 중인 거래에 어떤 계정과목을 써야 할지 사업담당자나 감사가 의견을 남길 수 있도록
+ * 하는 댓글입니다. 열람자를 포함한 모든 로그인 사용자가 작성할 수 있습니다(실제 계정과목
+ * 지정/확정은 아니므로 열람 전용 권한과 무관합니다).
+ */
+export async function addImportComment(importedTransactionId: string, formData: FormData) {
+  const user = await requireUser();
+  const organizationId = user.organizationId ?? "";
+
+  const imported = await prisma.importedTransaction.findUnique({ where: { id: importedTransactionId } });
+  if (!imported || imported.organizationId !== organizationId) {
+    throw new Error("가져온 거래를 찾을 수 없습니다.");
+  }
+
+  const content = String(formData.get("content") ?? "").trim();
+  if (!content) throw new Error("의견 내용을 입력하세요.");
+
+  await prisma.importedTransactionComment.create({
+    data: {
+      importedTransactionId,
+      authorId: user.id,
+      authorName: user.name,
+      authorRole: user.role,
+      content,
+    },
+  });
+
+  revalidatePath("/ledger/import");
+}
+
+/** 자신이 남긴 의견이거나 관리자인 경우에만 댓글을 지울 수 있습니다. */
+export async function deleteImportComment(id: string) {
+  const user = await requireUser();
+
+  const comment = await prisma.importedTransactionComment.findUnique({
+    where: { id },
+    include: { importedTransaction: true },
+  });
+  if (!comment || comment.importedTransaction.organizationId !== user.organizationId) {
+    throw new Error("의견을 찾을 수 없습니다.");
+  }
+  if (comment.authorId !== user.id && user.role !== "ADMIN") {
+    throw new Error("본인이 남긴 의견만 지울 수 있습니다.");
+  }
+
+  await prisma.importedTransactionComment.delete({ where: { id } });
   revalidatePath("/ledger/import");
 }
