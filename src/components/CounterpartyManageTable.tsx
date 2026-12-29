@@ -43,6 +43,7 @@ export default function CounterpartyManageTable({
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-brand-700">거래처명 검색</span>
           <input
+            id="counterparty-search-q"
             type="text"
             name="q"
             defaultValue={query}

@@ -8,6 +8,7 @@ import { listCounterparties } from "@/lib/actions/counterparties";
 import { getOrganization } from "@/lib/actions/organization";
 import { currentFiscalYearStartYear, fiscalYearRange, type FiscalYearConfig } from "@/lib/fiscalYear";
 import { requireUser } from "@/lib/auth/session";
+import KeyboardShortcuts, { type Shortcut } from "@/components/KeyboardShortcuts";
 import { Badge, Card, EmptyState, PageHeader, PrimaryButton, SecondaryButton, StatCard } from "@/components/ui";
 import { financialAccountLabel, formatDate, formatWon } from "@/lib/utils";
 
@@ -90,8 +91,11 @@ export default async function LedgerPage({
   dateSortParams.set("dir", dateDir === "asc" ? "desc" : "asc");
   const dateSortHref = `/ledger?${dateSortParams.toString()}`;
 
+  const shortcuts: Shortcut[] = [{ key: "/", type: "focus", targetId: "ledger-search-q" }];
+
   return (
     <div>
+      <KeyboardShortcuts shortcuts={shortcuts} />
       <PageHeader
         title="원장"
         description="모든 수입/지출 결의 내역을 확인하고 검색할 수 있습니다."
@@ -201,6 +205,7 @@ export default async function LedgerPage({
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-brand-600">검색어</span>
             <input
+              id="ledger-search-q"
               type="text"
               name="q"
               defaultValue={sp.q ?? ""}

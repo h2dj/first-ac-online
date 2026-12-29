@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   getCounterpartyStatement,
   getCounterpartyLedgerEntries,
@@ -20,6 +20,15 @@ type Popup =
 export default function CounterpartyTable({ totals }: { totals: CounterpartyRow[] }) {
   const [popup, setPopup] = useState<Popup | null>(null);
   const [, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (!popup) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setPopup(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [popup]);
 
   function openStatement(cp: CounterpartyRow) {
     setPopup({ kind: "loading", name: cp.name });

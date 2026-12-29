@@ -60,51 +60,13 @@ function baseNavGroups(canEdit: boolean): NavGroup[] {
   ];
 }
 
-const SETTINGS_ITEMS: NavItem[] = [
-  {
-    href: "/settings/organization",
-    label: "단체 정보",
-    match: (p) => p.startsWith("/settings/organization"),
-  },
-  {
-    href: "/settings/accounts",
-    label: "계정과목",
-    match: (p) => p.startsWith("/settings/accounts"),
-  },
-  {
-    href: "/settings/profile",
-    label: "내 계정",
-    match: (p) => p.startsWith("/settings/profile"),
-  },
-];
-
-const ADMIN_SETTINGS_ITEM: NavItem = {
-  href: "/settings/users",
-  label: "사용자 관리",
-  match: (p) => p.startsWith("/settings/users"),
-};
-
-const ADMIN_FINANCIAL_ACCOUNTS_ITEM: NavItem = {
-  href: "/settings/financial-accounts",
-  label: "통장/카드 관리",
-  match: (p) => p.startsWith("/settings/financial-accounts"),
-};
-
-const ADMIN_LEGACY_IMPORT_ITEM: NavItem = {
-  href: "/settings/legacy-import",
-  label: "처음엑셀회계 가져오기",
-  match: (p) => p.startsWith("/settings/legacy-import"),
-};
-
-export default function Sidebar({ isAdmin, canEdit }: { isAdmin: boolean; canEdit: boolean }) {
+export default function Sidebar({ canEdit }: { canEdit: boolean }) {
   const pathname = usePathname();
   const navGroups: NavGroup[] = [
     ...baseNavGroups(canEdit),
     {
       title: "설정",
-      items: isAdmin
-        ? [...SETTINGS_ITEMS, ADMIN_FINANCIAL_ACCOUNTS_ITEM, ADMIN_LEGACY_IMPORT_ITEM, ADMIN_SETTINGS_ITEM]
-        : SETTINGS_ITEMS,
+      items: [{ href: "/settings", label: "설정", match: (p) => p.startsWith("/settings") }],
     },
   ];
 

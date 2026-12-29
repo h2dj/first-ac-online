@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth/session";
 import { Badge, Card, PageHeader, SecondaryButton, PrimaryButton } from "@/components/ui";
 import PrintButton from "@/components/PrintButton";
 import DeleteButton from "@/components/DeleteButton";
+import KeyboardShortcuts, { type Shortcut } from "@/components/KeyboardShortcuts";
 import { financialAccountLabel, formatDate, formatFileSize, formatWon, PAYMENT_METHOD_LABEL } from "@/lib/utils";
 
 export default async function VoucherViewPage({
@@ -26,6 +27,10 @@ export default async function VoucherViewPage({
   const title = isIncome ? "수입 결의서" : "지출 결의서";
   const listHref = returnTo || "/ledger";
   const editHref = `/vouchers/${id}/edit${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`;
+  const shortcuts: Shortcut[] = [
+    ...(canEdit ? [{ key: "e", type: "href" as const, href: editHref }] : []),
+    { key: "Escape", type: "href" as const, href: listHref },
+  ];
 
   async function removeEntry() {
     "use server";
@@ -35,6 +40,7 @@ export default async function VoucherViewPage({
 
   return (
     <div>
+      <KeyboardShortcuts shortcuts={shortcuts} />
       <PageHeader
         title={title}
         description={`결의서 번호: ${entry.voucherNo}`}
