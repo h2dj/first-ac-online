@@ -148,8 +148,9 @@ export default function VoucherForm({
       {typeLabel === "지출" && (
         <div className="rounded-md border border-brand-100 bg-brand-50/40 p-4">
           <p className="mb-3 text-xs font-semibold text-brand-500">
-            계좌이체 시 은행수수료가 발생했다면 입력하세요. 별도의 지출 결의서로 자동 분리되어
-            기록되며, 나중에 이 화면에서 금액을 수정하거나 지울 수 있습니다.
+            계좌이체 시 은행수수료가 발생했다면 입력하세요. 위 금액에서 수수료만큼 뺀 금액이
+            이 지출로 기록되고, 수수료는 별도의 지출 결의서로 자동 분리되어 기록됩니다. 나중에
+            이 화면에서 금액을 수정하거나 지울 수 있습니다.
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="은행수수료 (원)">

@@ -54,7 +54,7 @@ export default async function EditVoucherPage({
             accountId: entry.accountId,
             projectId: entry.projectId,
             financialAccountId: entry.financialAccountId,
-            amount: entry.amount,
+            amount: entry.amount + (entry.bankFeeEntry?.amount ?? 0),
             counterparty: entry.counterparty?.name ?? null,
             description: entry.description,
             paymentMethod: entry.paymentMethod,
