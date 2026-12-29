@@ -93,7 +93,7 @@ export default async function ApplicationsPage() {
         <Card>
           <h2 className="mb-3 text-base font-semibold text-brand-900">처리된 신청</h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="min-w-full text-sm">
               <thead>
                 <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
                   <th className="py-2 pr-3">단체명</th>
@@ -107,17 +107,17 @@ export default async function ApplicationsPage() {
               <tbody>
                 {reviewed.map((app) => (
                   <tr key={app.id} className="border-b border-brand-50 last:border-0">
-                    <td className="py-2 pr-3 text-brand-800">{app.organizationName}</td>
-                    <td className="py-2 pr-3 text-brand-700">{app.contactName}</td>
-                    <td className="py-2 pr-3 text-brand-700">{app.loginEmail}</td>
-                    <td className="py-2 pr-3">
+                    <td className="whitespace-nowrap py-2 pr-3 text-brand-800">{app.organizationName}</td>
+                    <td className="whitespace-nowrap py-2 pr-3 text-brand-700">{app.contactName}</td>
+                    <td className="whitespace-nowrap py-2 pr-3 text-brand-700">{app.loginEmail}</td>
+                    <td className="whitespace-nowrap py-2 pr-3">
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLE[app.status]}`}
                       >
                         {STATUS_LABEL[app.status]}
                       </span>
                     </td>
-                    <td className="py-2 pr-3 text-brand-500">{app.reviewedAt ? formatDate(app.reviewedAt) : "-"}</td>
+                    <td className="whitespace-nowrap py-2 pr-3 text-brand-500">{app.reviewedAt ? formatDate(app.reviewedAt) : "-"}</td>
                     <td className="py-2 pr-3 text-brand-500">{app.rejectionReason ?? "-"}</td>
                   </tr>
                 ))}

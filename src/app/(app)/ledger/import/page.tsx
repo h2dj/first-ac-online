@@ -365,7 +365,7 @@ export default async function BankImportPage({
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="min-w-full text-sm">
               <thead>
                 <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
                   {SORT_FIELDS.map((s) => (

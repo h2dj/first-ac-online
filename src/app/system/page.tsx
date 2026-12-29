@@ -31,7 +31,7 @@ export default async function SystemOrganizationsPage({
           <EmptyState message="등록된 단체가 없습니다." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="min-w-full text-sm">
               <thead>
                 <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
                   <th className="py-2 pr-3">단체명</th>
@@ -49,10 +49,10 @@ export default async function SystemOrganizationsPage({
 
                   return (
                     <tr key={org.id} className="border-b border-brand-50 last:border-0">
-                      <td className="py-2 pr-3 font-medium text-brand-900">{org.name}</td>
-                      <td className="py-2 pr-3 text-brand-700">{org._count.users}명</td>
-                      <td className="py-2 pr-3 text-brand-700">{org._count.entries}건</td>
-                      <td className="py-2 pr-3 text-brand-500">{formatDate(org.createdAt)}</td>
+                      <td className="whitespace-nowrap py-2 pr-3 font-medium text-brand-900">{org.name}</td>
+                      <td className="whitespace-nowrap py-2 pr-3 text-brand-700">{org._count.users}명</td>
+                      <td className="whitespace-nowrap py-2 pr-3 text-brand-700">{org._count.entries}건</td>
+                      <td className="whitespace-nowrap py-2 pr-3 text-brand-500">{formatDate(org.createdAt)}</td>
                       <td className="py-2 pr-3">
                         {org.isActive ? (
                           <span className="text-xs font-medium text-brand-600">사용함</span>

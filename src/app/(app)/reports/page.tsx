@@ -141,7 +141,7 @@ export default async function ReportsPage({
         title="결산서 (수지계산서)"
         description="기간과 사업 조건에 따라 수입·지출 결산서를 생성합니다."
         action={
-          <div className="no-print flex gap-2">
+          <div className="no-print flex flex-wrap gap-2">
             <a
               href={exportHref}
               className="inline-flex items-center justify-center rounded-md border border-brand-200 bg-white px-4 py-2 text-sm font-semibold text-brand-800 shadow-sm transition-colors hover:bg-brand-50"
@@ -341,7 +341,8 @@ export default async function ReportsPage({
               </p>
             </div>
 
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
               <thead>
                 <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
                   <th className="py-2 pr-3">월</th>
@@ -382,6 +383,7 @@ export default async function ReportsPage({
                 </tr>
               </tfoot>
             </table>
+            </div>
           </Card>
         </>
       )}

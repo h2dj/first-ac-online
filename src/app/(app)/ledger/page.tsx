@@ -100,7 +100,7 @@ export default async function LedgerPage({
         title="원장"
         description="모든 수입/지출 결의 내역을 확인하고 검색할 수 있습니다."
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <a
               href={exportHref}
               className="inline-flex items-center justify-center rounded-md border border-brand-200 bg-white px-4 py-2 text-sm font-semibold text-brand-800 shadow-sm transition-colors hover:bg-brand-50"
@@ -226,7 +226,7 @@ export default async function LedgerPage({
           <EmptyState message="조건에 맞는 원장 내역이 없습니다." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="min-w-full text-sm">
               <thead>
                 <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
                   <th className="py-2 pr-3">
@@ -240,7 +240,7 @@ export default async function LedgerPage({
                   <th className="py-2 pr-3">계정과목</th>
                   <th className="py-2 pr-3">사업</th>
                   <th className="py-2 pr-3">통장/카드</th>
-                  <th className="py-2 pr-3">적요</th>
+                  <th className="py-2 pr-3 min-w-[10rem]">적요</th>
                   <th className="py-2 pr-3">거래처</th>
                   <th className="py-2 pr-3 text-right">금액</th>
                 </tr>

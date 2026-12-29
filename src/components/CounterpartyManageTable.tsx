@@ -70,7 +70,7 @@ export default function CounterpartyManageTable({
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="min-w-full text-sm">
             <thead>
               <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
                 <th className="py-2 pr-3">통합 선택</th>

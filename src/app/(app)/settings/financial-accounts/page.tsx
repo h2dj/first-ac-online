@@ -54,13 +54,13 @@ function FinancialAccountTable({
         <EmptyState message={`등록된 ${title}이(가) 없습니다.`} />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="min-w-full text-sm">
             <thead>
               <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
                 <th className="py-2 pr-3">별칭</th>
                 <th className="py-2 pr-3">{kind === "BANK" ? "은행 / 계좌번호" : "카드사 / 번호"}</th>
                 {kind === "CARD" && <th className="py-2 pr-3">연결된 통장</th>}
-                <th className="py-2 pr-3">비고</th>
+                <th className="py-2 pr-3 min-w-[8rem]">비고</th>
                 <th className="py-2 pr-3">상태</th>
                 <th className="py-2 pr-3 text-right">관리</th>
               </tr>
@@ -68,7 +68,7 @@ function FinancialAccountTable({
             <tbody>
               {accounts.map((a) => (
                 <tr key={a.id} className="border-b border-brand-50 last:border-0">
-                  <td className="py-2 pr-3 text-brand-800">
+                  <td className="whitespace-nowrap py-2 pr-3 text-brand-800">
                     {a.name}
                     {a.isDefault && (
                       <span className="ml-1.5 rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-medium text-brand-700">
@@ -76,25 +76,25 @@ function FinancialAccountTable({
                       </span>
                     )}
                   </td>
-                  <td className="py-2 pr-3 text-brand-600">
+                  <td className="whitespace-nowrap py-2 pr-3 text-brand-600">
                     {kind === "BANK"
                       ? [a.bankName, a.accountNumber].filter(Boolean).join(" / ") || "-"
                       : [a.cardCompany, a.cardNumberMasked].filter(Boolean).join(" / ") || "-"}
                   </td>
                   {kind === "CARD" && (
-                    <td className="py-2 pr-3 text-brand-600">
+                    <td className="whitespace-nowrap py-2 pr-3 text-brand-600">
                       {allAccounts.find((b) => b.id === a.linkedBankAccountId)?.name ?? "-"}
                     </td>
                   )}
                   <td className="py-2 pr-3 text-brand-500">{a.memo ?? "-"}</td>
-                  <td className="py-2 pr-3">
+                  <td className="whitespace-nowrap py-2 pr-3">
                     {a.isActive ? (
                       <span className="text-xs font-medium text-brand-600">사용함</span>
                     ) : (
                       <span className="text-xs font-medium text-brand-300">사용 안 함</span>
                     )}
                   </td>
-                  <td className="py-2 pr-3">
+                  <td className="whitespace-nowrap py-2 pr-3">
                     <div className="flex justify-end gap-2">
                       {!a.isDefault && a.isActive && (
                         <form action={makeDefault.bind(null, a.id)}>

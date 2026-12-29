@@ -60,7 +60,13 @@ function baseNavGroups(canEdit: boolean): NavGroup[] {
   ];
 }
 
-export default function Sidebar({ canEdit }: { canEdit: boolean }) {
+export default function Sidebar({
+  canEdit,
+  onNavigate,
+}: {
+  canEdit: boolean;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
   const navGroups: NavGroup[] = [
     ...baseNavGroups(canEdit),
@@ -95,6 +101,7 @@ export default function Sidebar({ canEdit }: { canEdit: boolean }) {
                   <li key={item.href}>
                     <Link
                       href={item.href}
+                      onClick={onNavigate}
                       className={`block rounded-md px-3 py-2 text-sm font-medium transition-colors ${
                         active
                           ? "bg-brand-600 text-white"
