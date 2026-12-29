@@ -16,11 +16,6 @@ type NavGroup = {
 
 const WRITE_ONLY_NAV_ITEMS: NavItem[] = [
   {
-    href: "/ledger/import",
-    label: "은행거래 가져오기",
-    match: (p) => p.startsWith("/ledger/import"),
-  },
-  {
     href: "/vouchers/income/new",
     label: "수입 결의",
     match: (p) => p.startsWith("/vouchers/income"),
@@ -42,6 +37,11 @@ function baseNavGroups(canEdit: boolean): NavGroup[] {
           href: "/ledger",
           label: "원장",
           match: (p) => p.startsWith("/ledger") && !p.startsWith("/ledger/import"),
+        },
+        {
+          href: "/ledger/import",
+          label: "은행거래 가져오기",
+          match: (p) => p.startsWith("/ledger/import"),
         },
         ...(canEdit ? WRITE_ONLY_NAV_ITEMS : []),
       ],

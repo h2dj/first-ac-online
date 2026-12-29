@@ -222,6 +222,7 @@ model User {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   sessions       Session[]
+  importComments ImportedTransactionComment[]
 
   @@index([organizationId])
 }
@@ -262,12 +263,30 @@ model ImportedTransaction {
   ledgerEntry        LedgerEntry?      @relation(fields: [ledgerEntryId], references: [id])
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
+  comments           ImportedTransactionComment[]
 
   // 같은 파일을 다시 업로드하거나 조회기간이 겹쳐도 같은 거래를 중복으로
   // 가져오지 않도록, 단체+날짜+시간+거래 후 잔액 조합을 고유 키로 둡니다.
   @@unique([organizationId, transactionDate, transactionTime, balanceAfter])
   @@index([organizationId, status])
   @@index([financialAccountId])
+}
+
+/// 계정과목 대기 중인 은행 거래에 사업담당자/감사 등이 남기는 의견(댓글).
+/// 작성자 계정이 나중에 삭제되어도 누가 남긴 의견인지 알 수 있도록 이름/역할을
+/// 작성 시점 값으로 함께 저장합니다.
+model ImportedTransactionComment {
+  id                    String              @id @default(cuid())
+  importedTransactionId String
+  importedTransaction   ImportedTransaction @relation(fields: [importedTransactionId], references: [id], onDelete: Cascade)
+  authorId              String?
+  author                User?               @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  authorName            String
+  authorRole            String // 작성 시점의 역할 ("ADMIN" | "STAFF" | "VIEWER")
+  content               String
+  createdAt             DateTime            @default(now())
+
+  @@index([importedTransactionId])
 }
 
 /// 신규 단체의 이용 신청. 시스템 관리자가 승인하면 Organization과 그 초기 관리자
