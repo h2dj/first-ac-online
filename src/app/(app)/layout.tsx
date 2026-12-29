@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
-import ShortcutsHelp from "@/components/ShortcutsHelp";
+import KeyboardShortcuts, { type Shortcut } from "@/components/KeyboardShortcuts";
 import { getOrganization } from "@/lib/actions/organization";
 import { requireUser } from "@/lib/auth/session";
 import { logout } from "@/lib/actions/auth";
 import { ORG_ROLE_LABEL, type OrgUserRole } from "@/types";
+import { GLOBAL_NAV_SHORTCUTS } from "@/lib/shortcuts";
 
 export default async function AppLayout({
   children,
@@ -14,6 +15,13 @@ export default async function AppLayout({
   const user = await requireUser();
   if (user.role === "SYSTEM_ADMIN") redirect("/system");
   const org = await getOrganization();
+  const canEdit = user.role !== "VIEWER";
+
+  const navShortcuts: Shortcut[] = GLOBAL_NAV_SHORTCUTS.filter((s) => !s.requiresEdit || canEdit).map((s) => ({
+    key: s.key,
+    type: "href" as const,
+    href: s.href,
+  }));
 
   const headerRight = (
     <div className="flex flex-shrink-0 items-center gap-2 sm:gap-4">
@@ -33,9 +41,9 @@ export default async function AppLayout({
   );
 
   return (
-    <AppShell canEdit={user.role !== "VIEWER"} orgName={org.name} headerRight={headerRight}>
+    <AppShell canEdit={canEdit} orgName={org.name} headerRight={headerRight}>
       {children}
-      <ShortcutsHelp />
+      <KeyboardShortcuts shortcuts={navShortcuts} />
     </AppShell>
   );
 }
