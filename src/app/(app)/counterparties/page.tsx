@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/session";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import CounterpartyTable from "@/components/CounterpartyTable";
 import CounterpartyManageTable from "@/components/CounterpartyManageTable";
+import KeyboardShortcuts from "@/components/KeyboardShortcuts";
 
 export default async function CounterpartiesPage({
   searchParams,
@@ -20,6 +21,7 @@ export default async function CounterpartiesPage({
 
   return (
     <div>
+      {canEdit && <KeyboardShortcuts shortcuts={[{ key: "/", type: "focus", targetId: "counterparty-search-q" }]} />}
       <PageHeader
         title="거래처별 현황"
         description="원장에 기록된 거래처별로 수입·지출 합계를 보여줍니다. 거래처명을 누르면 결산서, 수입/지출 합계를 누르면 해당 원장 내역을 팝업으로 볼 수 있습니다."

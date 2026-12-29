@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
+import ShortcutsHelp from "@/components/ShortcutsHelp";
 import { getOrganization } from "@/lib/actions/organization";
 import { requireUser } from "@/lib/auth/session";
 import { logout } from "@/lib/actions/auth";
@@ -16,7 +17,7 @@ export default async function AppLayout({
 
   return (
     <div className="print-reset-scroll flex h-screen w-full overflow-hidden">
-      <Sidebar isAdmin={user.role === "ADMIN"} canEdit={user.role !== "VIEWER"} />
+      <Sidebar canEdit={user.role !== "VIEWER"} />
       <div className="print-reset-scroll flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="no-print flex h-14 flex-shrink-0 items-center justify-between border-b border-brand-100 bg-white px-6">
           <p className="text-sm font-semibold text-brand-900">{org.name}</p>
@@ -38,6 +39,7 @@ export default async function AppLayout({
         </header>
         <main className="print-reset-scroll flex-1 overflow-y-auto px-6 py-6">{children}</main>
       </div>
+      <ShortcutsHelp />
     </div>
   );
 }

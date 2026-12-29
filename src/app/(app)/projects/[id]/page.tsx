@@ -5,6 +5,7 @@ import { listLedgerEntries } from "@/lib/actions/ledger";
 import { requireUser } from "@/lib/auth/session";
 import { Badge, Card, EmptyState, PageHeader, PrimaryButton, ProjectStatusBadge, SecondaryButton, StatCard } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
+import KeyboardShortcuts, { type Shortcut } from "@/components/KeyboardShortcuts";
 import { formatDate, formatWon } from "@/lib/utils";
 
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -21,6 +22,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const canEdit = user.role !== "VIEWER";
 
   const balance = summary.totalIncome - summary.totalExpense;
+  const editHref = `/projects/${id}/edit`;
+  const shortcuts: Shortcut[] = [
+    ...(canEdit ? [{ key: "e", type: "href" as const, href: editHref }] : []),
+    { key: "Escape", type: "href" as const, href: "/projects" },
+  ];
 
   async function removeProject() {
     "use server";
@@ -30,6 +36,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div>
+      <KeyboardShortcuts shortcuts={shortcuts} />
       <PageHeader
         title={project.name}
         description={project.description ?? undefined}
@@ -38,7 +45,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             <SecondaryButton href={`/reports?projectId=${id}`}>결산서 보기</SecondaryButton>
             {canEdit && (
               <>
-                <SecondaryButton href={`/projects/${id}/edit`}>수정</SecondaryButton>
+                <SecondaryButton href={editHref}>수정</SecondaryButton>
                 <DeleteButton action={removeProject} confirmMessage="이 사업을 삭제하시겠습니까?" />
               </>
             )}

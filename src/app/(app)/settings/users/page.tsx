@@ -3,6 +3,7 @@ import { listUsers, toggleUserActive, deleteUser } from "@/lib/actions/auth";
 import { requireAdmin } from "@/lib/auth/session";
 import { Card, PageHeader, PrimaryButton } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
+import KeyboardShortcuts from "@/components/KeyboardShortcuts";
 import { formatDate } from "@/lib/utils";
 import { ORG_ROLE_LABEL, type OrgUserRole } from "@/types";
 
@@ -22,6 +23,7 @@ export default async function UsersSettingsPage() {
 
   return (
     <div>
+      <KeyboardShortcuts shortcuts={[{ key: "n", type: "href", href: "/settings/users/new" }]} />
       <PageHeader
         title="사용자 관리"
         description="단체 실무자 계정을 등록하고 관리합니다. (관리자 전용)"

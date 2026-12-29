@@ -3,6 +3,7 @@ import { listProjects } from "@/lib/actions/projects";
 import { getOrganization } from "@/lib/actions/organization";
 import { currentFiscalYearStartYear, type FiscalYearConfig } from "@/lib/fiscalYear";
 import { requireUser } from "@/lib/auth/session";
+import KeyboardShortcuts, { type Shortcut } from "@/components/KeyboardShortcuts";
 import { Card, EmptyState, PageHeader, PrimaryButton, ProjectStatusBadge } from "@/components/ui";
 import { formatDate, formatWon } from "@/lib/utils";
 
@@ -27,8 +28,11 @@ export default async function ProjectsPage({
   const projects = await listProjects(year);
   const yearOptions = Array.from({ length: YEAR_RANGE_BACK + YEAR_RANGE_FORWARD + 1 }, (_, i) => currentYear + YEAR_RANGE_FORWARD - i);
 
+  const shortcuts: Shortcut[] = canEdit ? [{ key: "n", type: "href", href: "/projects/new" }] : [];
+
   return (
     <div>
+      <KeyboardShortcuts shortcuts={shortcuts} />
       <PageHeader
         title="사업/프로젝트 관리"
         description="단체가 진행하는 사업 단위로 예산과 집행 내역을 관리합니다."

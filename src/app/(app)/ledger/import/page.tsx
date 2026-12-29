@@ -18,6 +18,7 @@ import { financialAccountLabel, formatDate, formatWon, PAYMENT_METHOD_LABEL } fr
 import { PAYMENT_METHODS } from "@/types";
 import { requireUser } from "@/lib/auth/session";
 import ImportCommentThread from "@/components/ImportCommentThread";
+import KeyboardShortcuts, { type Shortcut } from "@/components/KeyboardShortcuts";
 
 type SearchParams = {
   imported?: string;
@@ -119,8 +120,11 @@ export default async function BankImportPage({
   if (sp.amountMin) filterParams.set("amountMin", sp.amountMin);
   if (sp.amountMax) filterParams.set("amountMax", sp.amountMax);
 
+  const shortcuts: Shortcut[] = [{ key: "/", type: "focus", targetId: "import-filter-counterparty" }];
+
   return (
     <div>
+      <KeyboardShortcuts shortcuts={shortcuts} />
       <PageHeader
         title="은행 거래내역 가져오기"
         description="은행에서 내려받은 거래내역 엑셀 파일을 업로드하면 대기 목록에 쌓입니다. 계정과목을 지정해야 원장에 확정됩니다."
@@ -186,6 +190,7 @@ export default async function BankImportPage({
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-brand-700">거래처</span>
             <input
+              id="import-filter-counterparty"
               type="text"
               name="counterparty"
               defaultValue={sp.counterparty ?? ""}
