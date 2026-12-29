@@ -74,6 +74,10 @@ export default function Sidebar({
       title: "설정",
       items: [{ href: "/settings", label: "설정", match: (p) => p.startsWith("/settings") }],
     },
+    {
+      title: "도움말",
+      items: [{ href: "/help", label: "도움말", match: (p) => p.startsWith("/help") }],
+    },
   ];
 
   return (

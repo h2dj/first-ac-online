@@ -215,6 +215,10 @@ export async function createLedgerEntry(type: EntryType, formData: FormData) {
   const counterpartyId = await resolveCounterpartyId(prisma, organizationId, String(formData.get("counterparty") ?? ""));
   const paymentMethod = String(formData.get("paymentMethod") ?? "TRANSFER") as PaymentMethod;
   const bankFee = type === "EXPENSE" ? await readBankFee(organizationId, formData) : null;
+  if (bankFee && bankFee.amount >= amount) {
+    throw new Error("은행수수료는 지출 금액보다 작아야 합니다.");
+  }
+  const netAmount = bankFee ? amount - bankFee.amount : amount;
 
   const entry = await prisma.ledgerEntry.create({
     data: {
@@ -225,7 +229,7 @@ export async function createLedgerEntry(type: EntryType, formData: FormData) {
       accountId,
       projectId,
       financialAccountId,
-      amount,
+      amount: netAmount,
       counterpartyId,
       description,
       paymentMethod,
@@ -299,6 +303,10 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
   const counterpartyId = await resolveCounterpartyId(prisma, organizationId, String(formData.get("counterparty") ?? ""));
   const paymentMethod = String(formData.get("paymentMethod") ?? "TRANSFER") as PaymentMethod;
   const bankFee = existingEntry.type === "EXPENSE" ? await readBankFee(organizationId, formData) : null;
+  if (bankFee && bankFee.amount >= amount) {
+    throw new Error("은행수수료는 지출 금액보다 작아야 합니다.");
+  }
+  const netAmount = bankFee ? amount - bankFee.amount : amount;
 
   await prisma.ledgerEntry.update({
     where: { id },
@@ -307,7 +315,7 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
       accountId,
       projectId,
       financialAccountId,
-      amount,
+      amount: netAmount,
       counterpartyId,
       description,
       paymentMethod,
