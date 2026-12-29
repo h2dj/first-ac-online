@@ -17,9 +17,43 @@ type Popup =
   | { kind: "statement"; name: string; data: Statement }
   | { kind: "ledger"; name: string; type: "INCOME" | "EXPENSE"; data: CounterpartyLedgerRow[] };
 
+type SortKey = "name" | "count" | "incomeTotal" | "expenseTotal";
+type SortDir = "asc" | "desc";
+
 export default function CounterpartyTable({ totals }: { totals: CounterpartyRow[] }) {
   const [popup, setPopup] = useState<Popup | null>(null);
   const [, startTransition] = useTransition();
+  const [sortKey, setSortKey] = useState<SortKey>("name");
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
+
+  function toggleSort(key: SortKey) {
+    if (sortKey === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir(key === "name" ? "asc" : "desc");
+    }
+  }
+
+  const sortedTotals = [...totals].sort((a, b) => {
+    const dir = sortDir === "asc" ? 1 : -1;
+    if (sortKey === "name") return a.name.localeCompare(b.name, "ko") * dir;
+    return (a[sortKey] - b[sortKey]) * dir;
+  });
+
+  function SortButton({ label, sortKeyValue }: { label: string; sortKeyValue: SortKey }) {
+    const active = sortKey === sortKeyValue;
+    return (
+      <button
+        type="button"
+        onClick={() => toggleSort(sortKeyValue)}
+        className={`inline-flex items-center gap-1 hover:text-brand-700 ${active ? "font-semibold text-brand-700" : ""}`}
+      >
+        {label}
+        {active && <span>{sortDir === "asc" ? "▲" : "▼"}</span>}
+      </button>
+    );
+  }
 
   useEffect(() => {
     if (!popup) return;
@@ -62,14 +96,22 @@ export default function CounterpartyTable({ totals }: { totals: CounterpartyRow[
         <table className="min-w-full text-sm">
           <thead>
             <tr className="border-b border-brand-100 text-left text-xs text-brand-500">
-              <th className="py-2 pr-3">거래처</th>
-              <th className="py-2 pr-3 text-right">건수</th>
-              <th className="py-2 pr-3 text-right">수입 합계</th>
-              <th className="py-2 pr-3 text-right">지출 합계</th>
+              <th className="py-2 pr-3">
+                <SortButton label="거래처" sortKeyValue="name" />
+              </th>
+              <th className="py-2 pr-3 text-right">
+                <SortButton label="건수" sortKeyValue="count" />
+              </th>
+              <th className="py-2 pr-3 text-right">
+                <SortButton label="수입 합계" sortKeyValue="incomeTotal" />
+              </th>
+              <th className="py-2 pr-3 text-right">
+                <SortButton label="지출 합계" sortKeyValue="expenseTotal" />
+              </th>
             </tr>
           </thead>
           <tbody>
-            {totals.map((cp) => (
+            {sortedTotals.map((cp) => (
               <tr key={cp.id} className="border-b border-brand-50 last:border-0">
                 <td className="py-2 pr-3">
                   <button
