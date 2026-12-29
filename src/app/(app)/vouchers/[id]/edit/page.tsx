@@ -5,6 +5,7 @@ import { accountOptionsFor } from "@/lib/accountHierarchy";
 import type { AccountType } from "@/types";
 import { listProjects } from "@/lib/actions/projects";
 import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
+import { requireEditor } from "@/lib/auth/session";
 import VoucherForm from "@/components/VoucherForm";
 import { Card, PageHeader } from "@/components/ui";
 
@@ -15,6 +16,7 @@ export default async function EditVoucherPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ returnTo?: string }>;
 }) {
+  await requireEditor();
   const { id } = await params;
   const { returnTo } = await searchParams;
   const [entry, accounts, projects, financialAccounts] = await Promise.all([

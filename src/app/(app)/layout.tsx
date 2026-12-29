@@ -3,6 +3,7 @@ import Sidebar from "@/components/Sidebar";
 import { getOrganization } from "@/lib/actions/organization";
 import { requireUser } from "@/lib/auth/session";
 import { logout } from "@/lib/actions/auth";
+import { ORG_ROLE_LABEL, type OrgUserRole } from "@/types";
 
 export default async function AppLayout({
   children,
@@ -15,7 +16,7 @@ export default async function AppLayout({
 
   return (
     <div className="print-reset-scroll flex h-screen w-full overflow-hidden">
-      <Sidebar isAdmin={user.role === "ADMIN"} />
+      <Sidebar isAdmin={user.role === "ADMIN"} canEdit={user.role !== "VIEWER"} />
       <div className="print-reset-scroll flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="no-print flex h-14 flex-shrink-0 items-center justify-between border-b border-brand-100 bg-white px-6">
           <p className="text-sm font-semibold text-brand-900">{org.name}</p>
@@ -25,7 +26,8 @@ export default async function AppLayout({
             </p>
             <span className="h-4 w-px bg-brand-100" />
             <p className="text-xs text-brand-600">
-              {user.name} <span className="text-brand-400">({user.role === "ADMIN" ? "관리자" : "실무자"})</span>
+              {user.name}{" "}
+              <span className="text-brand-400">({ORG_ROLE_LABEL[user.role as OrgUserRole] ?? user.role})</span>
             </p>
             <form action={logout}>
               <button type="submit" className="text-xs font-medium text-brand-500 hover:text-brand-700 hover:underline">

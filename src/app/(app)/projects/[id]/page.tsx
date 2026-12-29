@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { getProject, getProjectSummary, getProjectYearlySummary, deleteProject } from "@/lib/actions/projects";
 import { listLedgerEntries } from "@/lib/actions/ledger";
+import { requireUser } from "@/lib/auth/session";
 import { Badge, Card, EmptyState, PageHeader, PrimaryButton, ProjectStatusBadge, SecondaryButton, StatCard } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
 import { formatDate, formatWon } from "@/lib/utils";
@@ -11,11 +12,13 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const project = await getProject(id);
   if (!project) notFound();
 
-  const [summary, yearlySummary, entries] = await Promise.all([
+  const [summary, yearlySummary, entries, user] = await Promise.all([
     getProjectSummary(id),
     getProjectYearlySummary(id),
     listLedgerEntries({ projectId: id }),
+    requireUser(),
   ]);
+  const canEdit = user.role !== "VIEWER";
 
   const balance = summary.totalIncome - summary.totalExpense;
 
@@ -33,8 +36,12 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         action={
           <div className="flex gap-2">
             <SecondaryButton href={`/reports?projectId=${id}`}>결산서 보기</SecondaryButton>
-            <SecondaryButton href={`/projects/${id}/edit`}>수정</SecondaryButton>
-            <DeleteButton action={removeProject} confirmMessage="이 사업을 삭제하시겠습니까?" />
+            {canEdit && (
+              <>
+                <SecondaryButton href={`/projects/${id}/edit`}>수정</SecondaryButton>
+                <DeleteButton action={removeProject} confirmMessage="이 사업을 삭제하시겠습니까?" />
+              </>
+            )}
             <PrimaryButton href="/projects">목록으로</PrimaryButton>
           </div>
         }

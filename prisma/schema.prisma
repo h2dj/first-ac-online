@@ -212,12 +212,12 @@ model Attachment {
 /// 로그인 사용자. SYSTEM_ADMIN은 특정 단체에 속하지 않으므로 organizationId가 null입니다.
 model User {
   id             String        @id @default(cuid())
-  organizationId String? // SYSTEM_ADMIN은 null, ADMIN/STAFF는 필수
+  organizationId String? // SYSTEM_ADMIN은 null, ADMIN/STAFF/VIEWER는 필수
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   email          String        @unique
   passwordHash   String
   name           String
-  role           String        @default("STAFF") // "SYSTEM_ADMIN" | "ADMIN" | "STAFF"
+  role           String        @default("STAFF") // "SYSTEM_ADMIN" | "ADMIN" | "STAFF" | "VIEWER"
   isActive       Boolean       @default(true)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt

@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { listUsers, toggleUserActive, deleteUser } from "@/lib/actions/auth";
 import { requireAdmin } from "@/lib/auth/session";
 import { Card, PageHeader, PrimaryButton } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
 import { formatDate } from "@/lib/utils";
+import { ORG_ROLE_LABEL, type OrgUserRole } from "@/types";
 
 export default async function UsersSettingsPage() {
   const currentAdmin = await requireAdmin();
@@ -46,7 +48,7 @@ export default async function UsersSettingsPage() {
                     {u.name} {u.id === currentAdmin.id && <span className="text-xs text-brand-400">(나)</span>}
                   </td>
                   <td className="py-2 pr-3 text-brand-600">{u.email}</td>
-                  <td className="py-2 pr-3 text-brand-600">{u.role === "ADMIN" ? "관리자" : "실무자"}</td>
+                  <td className="py-2 pr-3 text-brand-600">{ORG_ROLE_LABEL[u.role as OrgUserRole] ?? u.role}</td>
                   <td className="py-2 pr-3">
                     {u.isActive ? (
                       <span className="text-xs font-medium text-brand-600">활성</span>
@@ -57,6 +59,9 @@ export default async function UsersSettingsPage() {
                   <td className="py-2 pr-3 text-brand-500">{formatDate(u.createdAt)}</td>
                   <td className="py-2 pr-3">
                     <div className="flex justify-end gap-2">
+                      <Link href={`/settings/users/${u.id}/edit`} className="text-xs font-medium text-brand-600 hover:underline">
+                        수정
+                      </Link>
                       <form action={toggleActive.bind(null, u.id)}>
                         <button
                           type="submit"

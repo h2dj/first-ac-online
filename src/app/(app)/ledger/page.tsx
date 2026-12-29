@@ -7,6 +7,7 @@ import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
 import { listCounterparties } from "@/lib/actions/counterparties";
 import { getOrganization } from "@/lib/actions/organization";
 import { currentFiscalYearStartYear, fiscalYearRange, type FiscalYearConfig } from "@/lib/fiscalYear";
+import { requireUser } from "@/lib/auth/session";
 import { Badge, Card, EmptyState, PageHeader, PrimaryButton, SecondaryButton, StatCard } from "@/components/ui";
 import { financialAccountLabel, formatDate, formatWon } from "@/lib/utils";
 
@@ -28,6 +29,8 @@ export default async function LedgerPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await searchParams;
+  const user = await requireUser();
+  const canEdit = user.role !== "VIEWER";
   const org = await getOrganization();
   const fiscalConfig: FiscalYearConfig = {
     startMonth: org.fiscalYearStartMonth,
@@ -100,9 +103,13 @@ export default async function LedgerPage({
             >
               엑셀 다운로드
             </a>
-            <SecondaryButton href="/ledger/import">은행거래 가져오기</SecondaryButton>
-            <SecondaryButton href="/vouchers/income/new">+ 수입 결의</SecondaryButton>
-            <PrimaryButton href="/vouchers/expense/new">+ 지출 결의</PrimaryButton>
+            {canEdit && (
+              <>
+                <SecondaryButton href="/ledger/import">은행거래 가져오기</SecondaryButton>
+                <SecondaryButton href="/vouchers/income/new">+ 수입 결의</SecondaryButton>
+                <PrimaryButton href="/vouchers/expense/new">+ 지출 결의</PrimaryButton>
+              </>
+            )}
           </div>
         }
       />

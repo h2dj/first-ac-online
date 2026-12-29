@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { ProjectStatus } from "@/types";
-import { requireUser } from "@/lib/auth/session";
+import { requireUser, requireEditor } from "@/lib/auth/session";
 
 /**
  * 사업 목록. year를 주면 그 연도에 "해당하는" 사업만 추려냅니다: 그 연도에
@@ -83,7 +83,7 @@ function parseYearBudgets(formData: FormData): { year: number; budget: number }[
 }
 
 export async function createProject(formData: FormData) {
-  const user = await requireUser();
+  const user = await requireEditor();
 
   const name = String(formData.get("name") ?? "").trim();
   if (!name) throw new Error("사업명은 필수입니다.");
@@ -119,7 +119,7 @@ async function requireOwnProject(id: string, organizationId: string | null) {
 }
 
 export async function updateProject(id: string, formData: FormData) {
-  const user = await requireUser();
+  const user = await requireEditor();
   await requireOwnProject(id, user.organizationId);
 
   const name = String(formData.get("name") ?? "").trim();
@@ -152,7 +152,7 @@ export async function updateProject(id: string, formData: FormData) {
 }
 
 export async function deleteProject(id: string) {
-  const user = await requireUser();
+  const user = await requireEditor();
   await requireOwnProject(id, user.organizationId);
 
   const inUse = await prisma.ledgerEntry.count({ where: { projectId: id } });

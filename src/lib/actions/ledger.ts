@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { EntryType, PaymentMethod } from "@/types";
-import { requireUser } from "@/lib/auth/session";
+import { requireUser, requireEditor } from "@/lib/auth/session";
 import { deleteAttachmentFile, saveAttachment } from "@/lib/storage";
 import { resolveCounterpartyId } from "@/lib/actions/counterparties";
 import { resolveFinancialAccountFilterIds } from "@/lib/actions/financialAccounts";
@@ -189,7 +189,7 @@ async function assertOwnReferences(
 }
 
 export async function createLedgerEntry(type: EntryType, formData: FormData) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const organizationId = user.organizationId as string;
 
   const dateRaw = String(formData.get("date") ?? "").trim();
@@ -274,7 +274,7 @@ async function requireOwnLedgerEntry(id: string, organizationId: string | null) 
 }
 
 export async function updateLedgerEntry(id: string, formData: FormData) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const organizationId = user.organizationId as string;
   const existingEntry = await requireOwnLedgerEntry(id, organizationId);
 
@@ -369,7 +369,7 @@ export async function updateLedgerEntry(id: string, formData: FormData) {
 }
 
 export async function deleteLedgerEntry(id: string) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const entry = await requireOwnLedgerEntry(id, user.organizationId);
 
   // 분리해 둔 은행수수료 결의서가 있으면 함께 지웁니다 (따로 남겨두면 의미가 없는 항목이 됩니다).
@@ -386,7 +386,7 @@ export async function deleteLedgerEntry(id: string) {
 }
 
 export async function deleteAttachment(id: string) {
-  const user = await requireUser();
+  const user = await requireEditor();
 
   const attachment = await prisma.attachment.findUnique({ where: { id }, include: { ledgerEntry: true } });
   if (!attachment || attachment.ledgerEntry.organizationId !== user.organizationId) return;

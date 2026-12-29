@@ -3,10 +3,12 @@ import { accountOptionsFor } from "@/lib/accountHierarchy";
 import { listProjects } from "@/lib/actions/projects";
 import { listFinancialAccounts } from "@/lib/actions/financialAccounts";
 import { createLedgerEntry } from "@/lib/actions/ledger";
+import { requireEditor } from "@/lib/auth/session";
 import VoucherForm from "@/components/VoucherForm";
 import { Card, PageHeader } from "@/components/ui";
 
 export default async function NewExpenseVoucherPage() {
+  await requireEditor();
   const [accounts, projects, financialAccounts] = await Promise.all([
     listAccounts(),
     listProjects(),
