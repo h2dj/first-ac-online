@@ -16,6 +16,7 @@ import { Badge, Card, EmptyState, PageHeader, PrimaryButton } from "@/components
 import DeleteButton from "@/components/DeleteButton";
 import { financialAccountLabel, formatDate, formatWon, PAYMENT_METHOD_LABEL } from "@/lib/utils";
 import { PAYMENT_METHODS } from "@/types";
+import { requireEditor } from "@/lib/auth/session";
 
 type SearchParams = {
   imported?: string;
@@ -78,6 +79,7 @@ export default async function BankImportPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  await requireEditor();
   const sp = await searchParams;
 
   const sort = (SORT_FIELDS.some((s) => s.field === sp.sort) ? sp.sort : "date") as PendingImportSort;

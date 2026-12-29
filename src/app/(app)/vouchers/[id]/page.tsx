@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLedgerEntry, deleteLedgerEntry, deleteAttachment } from "@/lib/actions/ledger";
 import { getOrganization } from "@/lib/actions/organization";
+import { requireUser } from "@/lib/auth/session";
 import { Badge, Card, PageHeader, SecondaryButton, PrimaryButton } from "@/components/ui";
 import PrintButton from "@/components/PrintButton";
 import DeleteButton from "@/components/DeleteButton";
@@ -16,10 +17,11 @@ export default async function VoucherViewPage({
 }) {
   const { id } = await params;
   const { returnTo } = await searchParams;
-  const [entry, org] = await Promise.all([getLedgerEntry(id), getOrganization()]);
+  const [entry, org, user] = await Promise.all([getLedgerEntry(id), getOrganization(), requireUser()]);
 
   if (!entry) notFound();
 
+  const canEdit = user.role !== "VIEWER";
   const isIncome = entry.type === "INCOME";
   const title = isIncome ? "수입 결의서" : "지출 결의서";
   const listHref = returnTo || "/ledger";
@@ -39,8 +41,12 @@ export default async function VoucherViewPage({
         action={
           <div className="flex gap-2">
             <PrintButton />
-            <SecondaryButton href={editHref}>수정</SecondaryButton>
-            <DeleteButton action={removeEntry} confirmMessage="이 결의서를 삭제하시겠습니까?" />
+            {canEdit && (
+              <>
+                <SecondaryButton href={editHref}>수정</SecondaryButton>
+                <DeleteButton action={removeEntry} confirmMessage="이 결의서를 삭제하시겠습니까?" />
+              </>
+            )}
             <PrimaryButton href={listHref}>목록으로</PrimaryButton>
           </div>
         }
@@ -121,11 +127,13 @@ export default async function VoucherViewPage({
                     </a>
                     <div className="flex flex-shrink-0 items-center gap-3">
                       <span className="text-xs text-brand-400">{formatFileSize(file.size)}</span>
-                      <DeleteButton
-                        action={removeFile}
-                        confirmMessage={`'${file.fileName}' 파일을 삭제하시겠습니까?`}
-                        label="삭제"
-                      />
+                      {canEdit && (
+                        <DeleteButton
+                          action={removeFile}
+                          confirmMessage={`'${file.fileName}' 파일을 삭제하시겠습니까?`}
+                          label="삭제"
+                        />
+                      )}
                     </div>
                   </li>
                 );

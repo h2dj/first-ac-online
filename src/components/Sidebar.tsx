@@ -14,45 +14,51 @@ type NavGroup = {
   items: NavItem[];
 };
 
-const BASE_NAV_GROUPS: NavGroup[] = [
+const WRITE_ONLY_NAV_ITEMS: NavItem[] = [
   {
-    title: "회계",
-    items: [
-      { href: "/", label: "대시보드", match: (p) => p === "/" },
-      {
-        href: "/ledger",
-        label: "원장",
-        match: (p) => p.startsWith("/ledger") && !p.startsWith("/ledger/import"),
-      },
-      {
-        href: "/ledger/import",
-        label: "은행거래 가져오기",
-        match: (p) => p.startsWith("/ledger/import"),
-      },
-      {
-        href: "/vouchers/income/new",
-        label: "수입 결의",
-        match: (p) => p.startsWith("/vouchers/income"),
-      },
-      {
-        href: "/vouchers/expense/new",
-        label: "지출 결의",
-        match: (p) => p.startsWith("/vouchers/expense"),
-      },
-    ],
+    href: "/ledger/import",
+    label: "은행거래 가져오기",
+    match: (p) => p.startsWith("/ledger/import"),
   },
   {
-    title: "사업 관리",
-    items: [{ href: "/projects", label: "사업/프로젝트", match: (p) => p.startsWith("/projects") }],
+    href: "/vouchers/income/new",
+    label: "수입 결의",
+    match: (p) => p.startsWith("/vouchers/income"),
   },
   {
-    title: "보고서",
-    items: [
-      { href: "/reports", label: "결산서", match: (p) => p.startsWith("/reports") },
-      { href: "/counterparties", label: "거래처별 현황", match: (p) => p.startsWith("/counterparties") },
-    ],
+    href: "/vouchers/expense/new",
+    label: "지출 결의",
+    match: (p) => p.startsWith("/vouchers/expense"),
   },
 ];
+
+function baseNavGroups(canEdit: boolean): NavGroup[] {
+  return [
+    {
+      title: "회계",
+      items: [
+        { href: "/", label: "대시보드", match: (p) => p === "/" },
+        {
+          href: "/ledger",
+          label: "원장",
+          match: (p) => p.startsWith("/ledger") && !p.startsWith("/ledger/import"),
+        },
+        ...(canEdit ? WRITE_ONLY_NAV_ITEMS : []),
+      ],
+    },
+    {
+      title: "사업 관리",
+      items: [{ href: "/projects", label: "사업/프로젝트", match: (p) => p.startsWith("/projects") }],
+    },
+    {
+      title: "보고서",
+      items: [
+        { href: "/reports", label: "결산서", match: (p) => p.startsWith("/reports") },
+        { href: "/counterparties", label: "거래처별 현황", match: (p) => p.startsWith("/counterparties") },
+      ],
+    },
+  ];
+}
 
 const SETTINGS_ITEMS: NavItem[] = [
   {
@@ -90,10 +96,10 @@ const ADMIN_LEGACY_IMPORT_ITEM: NavItem = {
   match: (p) => p.startsWith("/settings/legacy-import"),
 };
 
-export default function Sidebar({ isAdmin }: { isAdmin: boolean }) {
+export default function Sidebar({ isAdmin, canEdit }: { isAdmin: boolean; canEdit: boolean }) {
   const pathname = usePathname();
   const navGroups: NavGroup[] = [
-    ...BASE_NAV_GROUPS,
+    ...baseNavGroups(canEdit),
     {
       title: "설정",
       items: isAdmin

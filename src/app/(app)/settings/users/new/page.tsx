@@ -1,9 +1,7 @@
 import { requireAdmin } from "@/lib/auth/session";
 import { createUser } from "@/lib/actions/auth";
 import { Card, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
-import { USER_ROLES } from "@/types";
-
-const ROLE_LABEL: Record<string, string> = { ADMIN: "관리자", STAFF: "실무자" };
+import { ORG_USER_ROLES, ORG_ROLE_LABEL } from "@/types";
 
 export default async function NewUserPage() {
   await requireAdmin();
@@ -28,9 +26,9 @@ export default async function NewUserPage() {
           <label className="block">
             <span className="mb-1 block text-sm font-medium text-brand-800">권한</span>
             <select name="role" defaultValue="STAFF" className="input">
-              {USER_ROLES.map((r) => (
+              {ORG_USER_ROLES.map((r) => (
                 <option key={r} value={r}>
-                  {ROLE_LABEL[r]}
+                  {ORG_ROLE_LABEL[r]}
                 </option>
               ))}
             </select>

@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth/session";
 import { changeOwnPassword } from "@/lib/actions/auth";
 import { Card, PageHeader, PrimaryButton } from "@/components/ui";
+import { ORG_ROLE_LABEL, type OrgUserRole } from "@/types";
 
 export default async function ProfileSettingsPage() {
   const user = await requireUser();
@@ -18,7 +19,7 @@ export default async function ProfileSettingsPage() {
             <dt className="text-brand-500">이메일</dt>
             <dd className="text-brand-900">{user.email}</dd>
             <dt className="text-brand-500">권한</dt>
-            <dd className="text-brand-900">{user.role === "ADMIN" ? "관리자" : "실무자"}</dd>
+            <dd className="text-brand-900">{ORG_ROLE_LABEL[user.role as OrgUserRole] ?? user.role}</dd>
           </dl>
         </Card>
 

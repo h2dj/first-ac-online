@@ -2,6 +2,7 @@ import Link from "next/link";
 import { listProjects } from "@/lib/actions/projects";
 import { getOrganization } from "@/lib/actions/organization";
 import { currentFiscalYearStartYear, type FiscalYearConfig } from "@/lib/fiscalYear";
+import { requireUser } from "@/lib/auth/session";
 import { Card, EmptyState, PageHeader, PrimaryButton, ProjectStatusBadge } from "@/components/ui";
 import { formatDate, formatWon } from "@/lib/utils";
 
@@ -14,6 +15,8 @@ export default async function ProjectsPage({
   searchParams: Promise<{ year?: string }>;
 }) {
   const sp = await searchParams;
+  const user = await requireUser();
+  const canEdit = user.role !== "VIEWER";
   const org = await getOrganization();
   const fiscalConfig: FiscalYearConfig = { startMonth: org.fiscalYearStartMonth, startDay: org.fiscalYearStartDay };
   const currentYear = currentFiscalYearStartYear(fiscalConfig);
@@ -29,7 +32,7 @@ export default async function ProjectsPage({
       <PageHeader
         title="사업/프로젝트 관리"
         description="단체가 진행하는 사업 단위로 예산과 집행 내역을 관리합니다."
-        action={<PrimaryButton href="/projects/new">+ 새 사업 등록</PrimaryButton>}
+        action={canEdit ? <PrimaryButton href="/projects/new">+ 새 사업 등록</PrimaryButton> : undefined}
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-1.5">

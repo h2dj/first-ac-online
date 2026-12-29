@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/auth/session";
+import { requireUser, requireEditor } from "@/lib/auth/session";
 import { generateVoucherNo } from "@/lib/actions/ledger";
 import { findFinancialAccountByNumber } from "@/lib/actions/financialAccounts";
 import { resolveCounterpartyId } from "@/lib/actions/counterparties";
@@ -107,7 +107,7 @@ export async function pendingImportCount() {
 }
 
 export async function uploadBankStatement(formData: FormData) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const organizationId = user.organizationId as string;
 
   const file = formData.get("file");
@@ -168,7 +168,7 @@ export async function uploadBankStatement(formData: FormData) {
 
 /** 대기 중인 가져온 거래에 계정과목을 지정해 원장에 확정합니다. */
 export async function confirmImportedTransaction(id: string, formData: FormData) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const organizationId = user.organizationId as string;
 
   const imported = await prisma.importedTransaction.findUnique({ where: { id } });
@@ -239,7 +239,7 @@ export async function confirmImportedTransaction(id: string, formData: FormData)
 
 /** 대기 중인 가져온 거래를 원장에 기록하지 않고 삭제합니다 (중복/무관한 거래 등). */
 export async function deleteImportedTransaction(id: string) {
-  const user = await requireUser();
+  const user = await requireEditor();
 
   const imported = await prisma.importedTransaction.findUnique({ where: { id } });
   if (!imported || imported.organizationId !== user.organizationId) return;
@@ -256,7 +256,7 @@ export async function deleteImportedTransaction(id: string) {
  * 원장에 확정합니다. 선택한 계정과목의 수입/지출 구분과 다른 행은 건너뜁니다.
  */
 export async function bulkConfirmFilteredImports(formData: FormData) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const organizationId = user.organizationId as string;
 
   const accountId = String(formData.get("accountId") ?? "").trim();
@@ -380,7 +380,7 @@ export async function bulkConfirmFilteredImports(formData: FormData) {
 
 /** 계정과목 대기 중인 가져온 거래를 전부 버립니다 (원장에 이미 확정된 거래는 영향 없음). */
 export async function discardAllPendingImports() {
-  const user = await requireUser();
+  const user = await requireEditor();
   const organizationId = user.organizationId as string;
 
   await prisma.importedTransaction.deleteMany({

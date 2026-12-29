@@ -68,6 +68,13 @@ export async function requireAdmin() {
   return user;
 }
 
+/** 데이터를 생성/수정/삭제하는 페이지·액션에서 호출합니다. 열람자(읽기 전용)는 거부합니다. */
+export async function requireEditor() {
+  const user = await requireUser();
+  if (user.role === "VIEWER") redirect("/");
+  return user;
+}
+
 /** 시스템 관리자 전용 페이지에서 호출합니다. 시스템 관리자가 아니면 대시보드로 리다이렉트합니다. */
 export async function requireSystemAdmin() {
   const user = await requireUser();
